@@ -1,0 +1,11 @@
+{
+  "name": "نور | NOOR",
+  "description": "تطبيق إسلامي متكامل يجمع القرآن الكريم بالرسم العثماني والتلاوات الصوتية والتفسير الميسر وابن كثير والطبري ومواقيت الصلاة والقبلة والأذكار والسبحة والورد اليومي.",
+  "requestFramePermissions": [
+    "geolocation",
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

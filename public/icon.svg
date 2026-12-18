@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#112219" />
+      <stop offset="100%" stop-color="#050807" />
+    </radialGradient>
+    <linearGradient id="emerald" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A7F3D0" />
+      <stop offset="50%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+    <linearGradient id="page" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ECFDF5" />
+      <stop offset="100%" stop-color="#A7F3D0" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)" />
+  <circle cx="256" cy="256" r="196" fill="none" stroke="url(#emerald)" stroke-width="4" stroke-opacity="0.35" />
+  <!-- Open Crescent above Mushaf -->
+  <path d="M 272,96 A 54,54 0 1,0 272,188 A 42,42 0 1,1 272,96 Z" fill="url(#emerald)" />
+  <!-- Open Mushaf Pages -->
+  <path d="M 116,216 C 168,200 220,214 256,244 C 292,214 344,200 396,216 L 396,336 C 344,320 292,334 256,364 C 220,334 168,320 116,336 Z" fill="url(#page)" stroke="url(#emerald)" stroke-width="8" stroke-linejoin="round" />
+  <line x1="256" y1="244" x2="256" y2="364" stroke="#047857" stroke-width="6" />
+  <!-- Subtle Quran text lines -->
+  <line x1="146" y1="252" x2="228" y2="262" stroke="#059669" stroke-width="5" stroke-linecap="round" opacity="0.65" />
+  <line x1="146" y1="280" x2="228" y2="290" stroke="#059669" stroke-width="5" stroke-linecap="round" opacity="0.65" />
+  <line x1="146" y1="308" x2="228" y2="318" stroke="#059669" stroke-width="5" stroke-linecap="round" opacity="0.65" />
+  <line x1="366" y1="252" x2="284" y2="262" stroke="#059669" stroke-width="5" stroke-linecap="round" opacity="0.65" />
+  <line x1="366" y1="280" x2="284" y2="290" stroke="#059669" stroke-width="5" stroke-linecap="round" opacity="0.65" />
+  <line x1="366" y1="308" x2="284" y2="318" stroke="#059669" stroke-width="5" stroke-linecap="round" opacity="0.65" />
+  <!-- Rahle Stand Base -->
+  <path d="M 164,394 L 256,356 L 348,394" fill="none" stroke="url(#emerald)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M 190,418 L 322,418" fill="none" stroke="url(#emerald)" stroke-width="10" stroke-linecap="round" opacity="0.7" />
+</svg>

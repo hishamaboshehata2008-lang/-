@@ -1,0 +1,124 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-ui: 'Cairo', system-ui, -apple-system, sans-serif;
+    --font-quran: 'Amiri Quran', 'Amiri', serif;
+    --font-display: 'Amiri', serif;
+  }
+
+  html {
+    font-family: var(--font-ui);
+    direction: rtl;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+}
+
+.font-quran {
+  font-family: var(--font-quran);
+  line-height: 2.35;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Calm Islamic 8-point geometric star tessellation in muted sage */
+.islamic-lattice {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%234A9D7E' stroke-opacity='0.09' stroke-width='0.9'%3E%3Crect x='16' y='16' width='24' height='24'/%3E%3Crect x='16' y='16' width='24' height='24' transform='rotate(45 28 28)'/%3E%3Ccircle cx='28' cy='28' r='3.5'/%3E%3Cpath d='M0 0 L8 8 M56 0 L48 8 M0 56 L8 48 M56 56 L48 48'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 56px 56px;
+}
+
+.islamic-backdrop {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%234A9D7E' stroke-opacity='0.045' stroke-width='0.8'%3E%3Crect x='22' y='22' width='28' height='28'/%3E%3Crect x='22' y='22' width='28' height='28' transform='rotate(45 36 36)'/%3E%3Ccircle cx='36' cy='36' r='3'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+/* Authentic printed Mushaf sheet surface & double border */
+.mushaf-paper-light {
+  background: radial-gradient(ellipse at center, #fcf8ed 0%, #f5ebd4 72%, #ecdfc0 100%);
+  color: #19150e;
+  box-shadow:
+    0 18px 45px rgba(0, 0, 0, 0.24),
+    inset 0 0 28px rgba(139, 108, 49, 0.12);
+}
+
+.mushaf-paper-dark {
+  background: radial-gradient(ellipse at center, #111815 0%, #0d1310 78%, #090e0c 100%);
+  color: #f0ece0;
+  box-shadow:
+    0 18px 45px rgba(0, 0, 0, 0.45),
+    inset 0 0 28px rgba(74, 157, 126, 0.05);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Custom calm Sage scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(74, 157, 126, 0.24);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(74, 157, 126, 0.42);
+}
+
+@keyframes noorPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes noorFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-noor-glow {
+  animation: noorPulse 2.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-noor-in {
+  animation: noorFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-noor-glow,
+  .animate-noor-in {
+    animation: none !important;
+  }
+}

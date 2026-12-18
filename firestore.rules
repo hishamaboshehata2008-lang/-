@@ -1,0 +1,182 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Reusable Hardened Primitives ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasValidParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPreferences(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'theme',
+          'quranFontSize',
+          'mushafNightMode',
+          'defaultReciterId',
+          'dailyPageGoal',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'theme',
+          'quranFontSize',
+          'mushafNightMode',
+          'defaultReciterId',
+          'lastSurahNumber',
+          'lastAyahNumber',
+          'lastSurahName',
+          'lastPage',
+          'dailyPageGoal',
+          'tasbeehTotal',
+          'khatmahCompletedCount',
+          'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.theme is string && (data.theme == 'dark' || data.theme == 'light') &&
+        data.quranFontSize is number && data.quranFontSize >= 18 && data.quranFontSize <= 56 &&
+        data.mushafNightMode is bool &&
+        data.defaultReciterId is string && data.defaultReciterId.size() >= 1 && data.defaultReciterId.size() <= 64 &&
+        data.dailyPageGoal is number && data.dailyPageGoal >= 1 && data.dailyPageGoal <= 100 &&
+        (!('lastSurahNumber' in data) || (data.lastSurahNumber is number && data.lastSurahNumber >= 1 && data.lastSurahNumber <= 114)) &&
+        (!('lastAyahNumber' in data) || (data.lastAyahNumber is number && data.lastAyahNumber >= 1 && data.lastAyahNumber <= 286)) &&
+        (!('lastSurahName' in data) || (data.lastSurahName is string && data.lastSurahName.size() <= 100)) &&
+        (!('lastPage' in data) || (data.lastPage is number && data.lastPage >= 1 && data.lastPage <= 604)) &&
+        (!('tasbeehTotal' in data) || (data.tasbeehTotal is number && data.tasbeehTotal >= 0 && data.tasbeehTotal <= 100000000)) &&
+        (!('khatmahCompletedCount' in data) || (data.khatmahCompletedCount is number && data.khatmahCompletedCount >= 0 && data.khatmahCompletedCount <= 10000)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserBookmark(data, userId) {
+      return data.keys().hasAll(['uid', 'surahNumber', 'ayahNumber', 'surahName', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'surahNumber', 'ayahNumber', 'surahName', 'text', 'createdAt']) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.surahNumber is number && data.surahNumber >= 1 && data.surahNumber <= 114 &&
+        data.ayahNumber is number && data.ayahNumber >= 1 && data.ayahNumber <= 286 &&
+        data.surahName is string && data.surahName.size() >= 1 && data.surahName.size() <= 100 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+        data.createdAt is timestamp;
+    }
+
+    // ---------- Private User Profile (PII Strictly Owner-Only) ----------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // ---------- Synced Reading & Worship Preferences ----------
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(prefId) && hasValidParentUser(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid && hasValidParentUser(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          prefId == 'main' &&
+          isValidUserPreferences(incoming(), userId) &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          prefId == 'main' &&
+          isValidUserPreferences(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'theme',
+            'quranFontSize',
+            'mushafNightMode',
+            'defaultReciterId',
+            'lastSurahNumber',
+            'lastAyahNumber',
+            'lastSurahName',
+            'lastPage',
+            'dailyPageGoal',
+            'tasbeehTotal',
+            'khatmahCompletedCount',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(prefId) && hasValidParentUser(userId);
+      }
+
+      // ---------- Saved Quran Bookmarks ----------
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(bookmarkId) && hasValidParentUser(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid && hasValidParentUser(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(bookmarkId) &&
+          isValidUserBookmark(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          hasValidParentUser(userId);
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(bookmarkId) && hasValidParentUser(userId);
+      }
+    }
+  }
+}
