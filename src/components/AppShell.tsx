@@ -82,15 +82,15 @@ export const AppShell: React.FC<AppShellProps> = ({
     <div className="min-h-screen bg-[#F6F7F3] text-[#16231D] dark:bg-[#0C110F] dark:text-[#EBF2EE] islamic-backdrop transition-colors duration-200">
       <div className="flex min-h-screen">
         {/* Desktop Serene Right Sidebar (RTL) */}
-        <aside className="hidden lg:flex lg:w-72 lg:shrink-0 lg:flex-col border-l border-[#2F6F58]/14 dark:border-[#5E9E85]/14 bg-[#EEF2EC] dark:bg-[#101614]">
-          <div className="flex h-16 items-center gap-3.5 border-b border-[#2F6F58]/12 dark:border-[#5E9E85]/12 px-6">
+        <aside className="hidden lg:flex lg:w-72 lg:shrink-0 lg:flex-col border-l border-[#B5904B]/20 dark:border-[#C9A760]/18 bg-[#F0F1EA] dark:bg-[#101614] relative">
+          <div className="relative flex h-18 items-center gap-3 border-b border-[#B5904B]/18 dark:border-[#C9A760]/16 px-6">
             <img
               src="/src/assets/images/noor_quran_emblem_1797607559887.jpg"
               alt="نور"
               referrerPolicy="no-referrer"
-              className="h-9 w-9 rounded-xl border border-[#2F6F58]/30 dark:border-[#5E9E85]/35 object-cover"
+              className="h-11 w-11 shrink-0 rounded-full object-cover scale-105 [mask-image:radial-gradient(circle,black_58%,transparent_98%)]"
             />
-            <span className="font-display text-xl font-bold tracking-wide text-[#19382C] dark:text-[#DCEBE4] whitespace-nowrap">
+            <span className="font-display text-xl font-bold tracking-wide text-[#19382C] dark:text-[#E5DFCE] whitespace-nowrap">
               نُور | NOOR
             </span>
           </div>
@@ -118,7 +118,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </nav>
 
           <div className="px-5 pt-2">
-            <IslamicDivider className="text-[#2F6F58]/30 dark:text-[#78B89F]/30" />
+            <IslamicDivider className="text-[#9E7C3B]/45 dark:text-[#C9A760]/38" />
           </div>
 
           <div className="p-5 pt-3">
@@ -140,20 +140,20 @@ export const AppShell: React.FC<AppShellProps> = ({
         {/* Main Content Column */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Spacious Top Bar */}
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#2F6F58]/12 dark:border-[#5E9E85]/14 bg-[#F6F7F3]/92 dark:bg-[#0C110F]/92 px-5 sm:px-8 lg:px-12 backdrop-blur-md">
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#B5904B]/18 dark:border-[#C9A760]/16 bg-[#F6F5EE]/92 dark:bg-[#0C110F]/92 px-5 sm:px-8 lg:px-12 backdrop-blur-md">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => handleNav('home')}
-                className="lg:hidden flex items-center gap-2.5 shrink-0"
+                className="lg:hidden flex items-center gap-2 shrink-0"
               >
                 <img
                   src="/src/assets/images/noor_quran_emblem_1797607559887.jpg"
                   alt="نور"
                   referrerPolicy="no-referrer"
-                  className="h-8 w-8 rounded-lg border border-[#2F6F58]/30 dark:border-[#5E9E85]/35 object-cover"
+                  className="h-9 w-9 shrink-0 rounded-full object-cover scale-105 [mask-image:radial-gradient(circle,black_58%,transparent_98%)]"
                 />
-                <span className="font-display text-lg font-bold text-[#19382C] dark:text-[#DCEBE4] whitespace-nowrap">
+                <span className="font-display text-lg font-bold text-[#19382C] dark:text-[#E5DFCE] whitespace-nowrap">
                   نُور
                 </span>
               </button>

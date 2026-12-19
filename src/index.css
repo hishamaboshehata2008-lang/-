@@ -31,32 +31,47 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Calm Islamic 8-point geometric star tessellation in muted sage */
+/* Calm Islamic 8-point geometric star tessellation in muted antique-gold & sage */
 .islamic-lattice {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%234A9D7E' stroke-opacity='0.09' stroke-width='0.9'%3E%3Crect x='16' y='16' width='24' height='24'/%3E%3Crect x='16' y='16' width='24' height='24' transform='rotate(45 28 28)'/%3E%3Ccircle cx='28' cy='28' r='3.5'/%3E%3Cpath d='M0 0 L8 8 M56 0 L48 8 M0 56 L8 48 M56 56 L48 48'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 56px 56px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23B5904B' stroke-opacity='0.11' stroke-width='0.85'%3E%3Crect x='19' y='19' width='26' height='26'/%3E%3Crect x='19' y='19' width='26' height='26' transform='rotate(45 32 32)'/%3E%3Ccircle cx='32' cy='32' r='4'/%3E%3Cpath d='M0 0 L9 9 M64 0 L55 9 M0 64 L9 55 M64 64 L55 55'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 64px;
 }
 
 .islamic-backdrop {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%234A9D7E' stroke-opacity='0.045' stroke-width='0.8'%3E%3Crect x='22' y='22' width='28' height='28'/%3E%3Crect x='22' y='22' width='28' height='28' transform='rotate(45 36 36)'/%3E%3Ccircle cx='36' cy='36' r='3'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 72px 72px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%239C7B3C' stroke-opacity='0.06' stroke-width='0.8'%3E%3Crect x='25' y='25' width='30' height='30'/%3E%3Crect x='25' y='25' width='30' height='30' transform='rotate(45 40 40)'/%3E%3Ccircle cx='40' cy='40' r='3.2'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 80px 80px;
 }
 
-/* Authentic printed Mushaf sheet surface & double border */
+/* Authentic printed Madani Mushaf desk & parchment paper surfaces */
+.mushaf-desk-light {
+  background: radial-gradient(circle at 50% 28%, #ebdfc3 0%, #dfd0ad 62%, #cfc09b 100%);
+}
+
+.mushaf-desk-dark {
+  background: radial-gradient(circle at 50% 25%, #16120e 0%, #0e0b08 75%, #090705 100%);
+}
+
 .mushaf-paper-light {
-  background: radial-gradient(ellipse at center, #fcf8ed 0%, #f5ebd4 72%, #ecdfc0 100%);
-  color: #19150e;
+  background:
+    radial-gradient(ellipse at 50% 42%, #fdf9ee 0%, #f8efd8 58%, #eedeb9 100%);
+  color: #1c150c;
   box-shadow:
-    0 18px 45px rgba(0, 0, 0, 0.24),
-    inset 0 0 28px rgba(139, 108, 49, 0.12);
+    0 22px 50px rgba(45, 31, 10, 0.22),
+    0 4px 12px rgba(45, 31, 10, 0.12),
+    inset 0 0 36px rgba(155, 122, 59, 0.16),
+    inset -10px 0 22px rgba(120, 90, 38, 0.08),
+    inset 10px 0 22px rgba(120, 90, 38, 0.08);
 }
 
 .mushaf-paper-dark {
-  background: radial-gradient(ellipse at center, #111815 0%, #0d1310 78%, #090e0c 100%);
-  color: #f0ece0;
+  background:
+    radial-gradient(ellipse at 50% 42%, #1e1913 0%, #17130e 65%, #100d09 100%);
+  color: #f0e6ce;
   box-shadow:
-    0 18px 45px rgba(0, 0, 0, 0.45),
-    inset 0 0 28px rgba(74, 157, 126, 0.05);
+    0 22px 55px rgba(0, 0, 0, 0.6),
+    inset 0 0 34px rgba(182, 147, 79, 0.08),
+    inset -10px 0 22px rgba(0, 0, 0, 0.28),
+    inset 10px 0 22px rgba(0, 0, 0, 0.28);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -108,6 +123,17 @@
   }
 }
 
+@keyframes mushafPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .animate-noor-glow {
   animation: noorPulse 2.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
@@ -116,9 +142,14 @@
   animation: noorFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.animate-mushaf-popover {
+  animation: mushafPopoverIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-noor-glow,
-  .animate-noor-in {
+  .animate-noor-in,
+  .animate-mushaf-popover {
     animation: none !important;
   }
 }

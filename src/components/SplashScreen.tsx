@@ -45,46 +45,15 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         className="pointer-events-none absolute h-[440px] w-[440px] rounded-full bg-[radial-gradient(circle,rgba(94,158,133,0.18)_0%,rgba(94,158,133,0.05)_48%,transparent_72%)] animate-noor-glow"
       />
 
-      {/* Subtle Islamic Geometric SVG Ring */}
+      {/* Clean Borderless Floating App Emblem */}
       <div className="relative flex flex-col items-center animate-noor-in">
         <div className="relative flex h-44 w-44 items-center justify-center">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 200 200"
-            className="absolute inset-0 h-full w-full text-[#78B89F]/40"
-          >
-            <rect
-              x="28"
-              y="28"
-              width="144"
-              height="144"
-              rx="10"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1"
-            />
-            <rect
-              x="28"
-              y="28"
-              width="144"
-              height="144"
-              rx="10"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1"
-              transform="rotate(45 100 100)"
-            />
-            <circle cx="100" cy="100" r="88" fill="none" stroke="currentColor" strokeWidth="0.6" strokeDasharray="3 5" />
-          </svg>
-
-          <div className="relative h-28 w-28 overflow-hidden rounded-full border border-[#78B89F]/45 bg-[#101614] shadow-[0_0_45px_rgba(94,158,133,0.2)]">
-            <img
-              src="/src/assets/images/noor_quran_emblem_1797607559887.jpg"
-              alt="شعار نور"
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
-            />
-          </div>
+          <img
+            src="/src/assets/images/noor_quran_emblem_1797607559887.jpg"
+            alt="شعار نور"
+            referrerPolicy="no-referrer"
+            className="h-44 w-44 object-contain [mask-image:radial-gradient(circle,black_48%,transparent_74%)]"
+          />
         </div>
 
         <h1 className="mt-6 font-display text-4xl font-bold tracking-wide text-[#DCEBE4]">

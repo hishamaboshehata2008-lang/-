@@ -13,9 +13,16 @@ export interface ActiveAdhanAlarm {
 interface AdhanAlarmOverlayProps {
   alarm: ActiveAdhanAlarm | null;
   onVerifiedStop: () => void;
+  onSkipOnce?: () => void;
+  onDisableAndStop?: () => void;
 }
 
-export const AdhanAlarmOverlay: React.FC<AdhanAlarmOverlayProps> = ({ alarm, onVerifiedStop }) => {
+export const AdhanAlarmOverlay: React.FC<AdhanAlarmOverlayProps> = ({
+  alarm,
+  onVerifiedStop,
+  onSkipOnce,
+  onDisableAndStop,
+}) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -335,6 +342,35 @@ export const AdhanAlarmOverlay: React.FC<AdhanAlarmOverlayProps> = ({ alarm, onV
                     className="hidden"
                   />
                 </div>
+              )}
+            </div>
+          )}
+
+          {!verifiedSuccess && (onSkipOnce || onDisableAndStop) && (
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 border-t border-[#5E9E85]/18 pt-4">
+              {onSkipOnce && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopCameraStream();
+                    onSkipOnce();
+                  }}
+                  className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[#5E9E85]/30 bg-white/5 px-4 py-2 text-xs font-semibold text-[#DCEBE4] hover:bg-white/10 transition"
+                >
+                  مشغول حاليًا — إيقاف الأذان هذه المرة
+                </button>
+              )}
+              {onDisableAndStop && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopCameraStream();
+                    onDisableAndStop();
+                  }}
+                  className="inline-flex min-h-[40px] items-center justify-center rounded-xl px-3 py-2 text-xs font-semibold text-[#96ACA1] hover:text-[#DCEBE4] hover:bg-white/5 transition"
+                >
+                  تعطيل خيار مسح السجادة
+                </button>
               )}
             </div>
           )}

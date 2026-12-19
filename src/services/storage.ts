@@ -82,6 +82,7 @@ export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
   madhab: 'Shafi',
   notificationsEnabled: false,
   adhanAudioEnabled: false,
+  prayerMatScanEnabled: true,
   perPrayerAlerts: {
     fajr: true,
     sunrise: false,

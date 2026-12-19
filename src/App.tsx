@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdhanAlarmOverlay, type ActiveAdhanAlarm } from '@/src/components/AdhanAlarmOverlay';
 import { AppShell } from '@/src/components/AppShell';
+import {
+  GOOGLE_PROMPT_DISMISSED_KEY,
+  GoogleSignInPromptModal,
+} from '@/src/components/GoogleSignInPromptModal';
 import { SplashScreen } from '@/src/components/SplashScreen';
 import { AudioProvider } from '@/src/context/AudioContext';
 import { useAuth } from '@/src/context/AuthContext';
@@ -118,7 +122,24 @@ export default function App() {
   const [syncingCloud, setSyncingCloud] = useState(false);
   const [lastSyncMessage, setLastSyncMessage] = useState<string | null>(null);
 
-  const { user } = useAuth();
+  const [googlePromptDismissed, setGooglePromptDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(GOOGLE_PROMPT_DISMISSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleDismissGooglePrompt = useCallback(() => {
+    setGooglePromptDismissed(true);
+    try {
+      localStorage.setItem(GOOGLE_PROMPT_DISMISSED_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const { user, authReady } = useAuth();
   const firedAlertsRef = useRef<Set<string>>(new Set());
   const welcomePlayedRef = useRef(false);
   const syncedUidRef = useRef<string | null>(null);
@@ -234,12 +255,16 @@ export default function App() {
             if (diffMin < 1 && !firedAlertsRef.current.has(alertId)) {
               firedAlertsRef.current.add(alertId);
               showAppNotification(`حان موعد صلاة ${PRAYER_LABELS[key]}`, prayerSettings.cityName || '');
-              setActiveAdhanAlarm({
-                prayerKey: key,
-                prayerLabel: PRAYER_LABELS[key],
-                cityName: prayerSettings.cityName,
-              });
-              void playSoftAdhanChime(true);
+              if (prayerSettings.prayerMatScanEnabled !== false) {
+                setActiveAdhanAlarm({
+                  prayerKey: key,
+                  prayerLabel: PRAYER_LABELS[key],
+                  cityName: prayerSettings.cityName,
+                });
+                void playSoftAdhanChime(true);
+              } else if (prayerSettings.adhanAudioEnabled) {
+                void playSoftAdhanChime(false);
+              }
             }
           }
         }
@@ -651,6 +676,11 @@ export default function App() {
             onOpenInTafsir={openInTafsir}
             onIncrementWirdPages={handleIncrementWirdPages}
             defaultReciterId={appSettings.defaultReciterId}
+            onClearTarget={() => setQuranTarget(null)}
+            onExitToHome={() => {
+              setQuranTarget(null);
+              setActiveSection('home');
+            }}
           />
         )}
 
@@ -786,6 +816,23 @@ export default function App() {
           stopAdhanAudio();
           setActiveAdhanAlarm(null);
         }}
+        onSkipOnce={() => {
+          stopAdhanAudio();
+          setActiveAdhanAlarm(null);
+        }}
+        onDisableAndStop={() => {
+          stopAdhanAudio();
+          setActiveAdhanAlarm(null);
+          updatePrayerSettings({
+            ...prayerSettings,
+            prayerMatScanEnabled: false,
+          });
+        }}
+      />
+
+      <GoogleSignInPromptModal
+        open={!showSplash && authReady && !user && !googlePromptDismissed}
+        onDismiss={handleDismissGooglePrompt}
       />
     </AudioProvider>
   );

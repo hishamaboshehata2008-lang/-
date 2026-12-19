@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Download,
   HardDrive,
+  Headphones,
   Loader2,
   Pause,
   Play,
@@ -14,6 +15,7 @@ import {
   Trash2,
   Volume2,
 } from 'lucide-react';
+import { IslamicDivider, IslamicRosetteBadge } from '@/src/components/IslamicOrnaments';
 import { useAudioPlayer } from '@/src/context/AudioContext';
 import { getReciterById, RECITERS } from '@/src/data/reciters';
 import { loadQuranData, normalizeArabicForSearch, toArabicDigits } from '@/src/services/quranService';
@@ -236,9 +238,10 @@ export const AudioView: React.FC<AudioViewProps> = ({
 
       {/* Reciter Selector */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-[#19382C] dark:text-[#DCEBE4]">مكتبة القراء</h2>
-          <span className="text-xs text-[#526D61] dark:text-[#96ACA1]">{toArabicDigits(RECITERS.length)} قارئًا</span>
+        <IslamicDivider label="مكتبة القراء والمشايخ" className="text-[#9E7C3B]/45 dark:text-[#C9A760]/40" />
+        <div className="flex items-center justify-between px-1">
+          <span className="text-xs font-semibold text-[#526D61] dark:text-[#96ACA1]">اختر صوت الشيخ المفضل للتلاوة</span>
+          <span className="text-xs font-semibold text-[#8A6B2F] dark:text-[#D4B46A]">{toArabicDigits(RECITERS.length)} قارئًا</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -252,19 +255,33 @@ export const AudioView: React.FC<AudioViewProps> = ({
                   setSelectedReciterId(r.id);
                   onChangeDefaultReciter(r.id);
                 }}
-                className={`flex min-h-[70px] items-center justify-between rounded-2xl border p-4 text-right transition-all ${
+                className={`flex min-h-[76px] items-center justify-between gap-3 rounded-2xl border p-4 text-right transition-all ${
                   active
-                    ? 'border-[#2F6F58] dark:border-[#5E9E85] bg-[#2F6F58]/10 dark:bg-[#3B8067]/20 text-[#19382C] dark:text-[#DCEBE4]'
-                    : 'border-[#2F6F58]/14 dark:border-[#5E9E85]/16 bg-white dark:bg-[#141D19] text-[#16231D] dark:text-[#EBF2EE] hover:border-[#2F6F58]/35 dark:hover:border-[#5E9E85]/35'
+                    ? 'border-[#B5904B] dark:border-[#C9A760]/70 bg-gradient-to-l from-[#FBF6E8] via-white to-white dark:from-[#211B12] dark:via-[#141D19] dark:to-[#141D19] text-[#19382C] dark:text-[#F2E8D0] shadow-sm'
+                    : 'border-[#2F6F58]/14 dark:border-[#5E9E85]/16 bg-white dark:bg-[#141D19] text-[#16231D] dark:text-[#EBF2EE] hover:border-[#B5904B]/45 dark:hover:border-[#C9A760]/40'
                 }`}
               >
-                <div>
-                  <div className="text-sm font-bold">{r.name}</div>
-                  <div className="mt-0.5 text-xs text-[#526D61] dark:text-[#96ACA1]">
-                    {r.style} · {r.country}
+                <div className="flex items-center gap-3 min-w-0">
+                  <IslamicRosetteBadge
+                    sizeClass="h-10 w-10"
+                    className={
+                      active
+                        ? 'text-[#A07C33] dark:text-[#DFBE73]'
+                        : 'text-[#2F6F58] dark:text-[#78B89F]'
+                    }
+                  >
+                    <Headphones className="h-3.5 w-3.5" />
+                  </IslamicRosetteBadge>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-bold">{r.name}</div>
+                    <div className="mt-0.5 truncate text-xs text-[#6A624E] dark:text-[#96ACA1]">
+                      {r.style} · {r.country}
+                    </div>
                   </div>
                 </div>
-                {active && <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2F6F58] dark:text-[#78B89F]" />}
+                {active && (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#9B7A3B] dark:text-[#DFBE73]" />
+                )}
               </button>
             );
           })}

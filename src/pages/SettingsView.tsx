@@ -11,8 +11,8 @@ import {
   Volume2,
 } from 'lucide-react';
 import { PWAInstallButton } from '@/src/components/PWAInstallButton';
+import { ReciterPicker } from '@/src/components/ReciterPicker';
 import { useAudioPlayer } from '@/src/context/AudioContext';
-import { RECITERS } from '@/src/data/reciters';
 import { playWelcomeEffect, requestBrowserNotificationPermission } from '@/src/services/notificationService';
 import { sendTestBackgroundAlert } from '@/src/services/pushService';
 import { toArabicDigits } from '@/src/services/quranService';
@@ -200,20 +200,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <label htmlFor="default-reciter" className="mb-2 block text-xs font-semibold text-[#526D61] dark:text-[#96ACA1]">
               القارئ الافتراضي للتلاوة
             </label>
-            <select
-              id="default-reciter"
+            <ReciterPicker
+              labelId="default-reciter"
+              ariaLabel="اختيار القارئ الافتراضي للتلاوة"
               value={settings.defaultReciterId}
-              onChange={(e) =>
-                onUpdateSettings({ ...settings, defaultReciterId: e.target.value })
+              onChange={(reciterId) =>
+                onUpdateSettings({ ...settings, defaultReciterId: reciterId })
               }
-              className="h-11 w-full rounded-xl border border-[#2F6F58]/22 dark:border-[#5E9E85]/24 bg-[#F1F5F0] dark:bg-[#0F1613] px-3.5 text-sm font-semibold text-[#16231D] dark:text-[#EBF2EE] focus:border-[#2F6F58] dark:focus:border-[#78B89F] focus:outline-none"
-            >
-              {RECITERS.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <div className="flex items-end gap-3">

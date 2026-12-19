@@ -348,12 +348,57 @@ export const PrayerView: React.FC<PrayerViewProps> = ({
                       PRAYER_LABELS[computed.nextPrayer]
                     )
                   }
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2F6F58] dark:bg-[#3B8067] px-4 py-2 text-xs font-bold text-white hover:bg-[#398268] dark:hover:bg-[#469176] transition"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#2F6F58]/24 dark:border-[#5E9E85]/28 bg-[#2F6F58]/8 dark:bg-[#3B8067]/16 px-4 py-2 text-xs font-bold text-[#19382C] dark:text-[#DCEBE4] hover:bg-[#2F6F58]/14 transition"
                 >
-                  <Camera className="h-4 w-4" />
-                  <span>تجربة منبّه الأذان بمسح السجادة</span>
+                  <Camera className="h-4 w-4 text-[#2F6F58] dark:text-[#78B89F]" />
+                  <span>تجربة ماسح السجادة</span>
                 </button>
               </div>
+            </div>
+
+            {/* Prayer-Mat Scan Option Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#2F6F58]/16 dark:border-[#5E9E85]/18 bg-[#F4F7F2] dark:bg-[#0F1613] p-4 sm:p-5">
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2F6F58]/12 dark:bg-[#3B8067]/22 text-[#2F6F58] dark:text-[#78B89F]">
+                  <Camera className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[#19382C] dark:text-[#DCEBE4]">
+                    مسح سجادة الصلاة لإيقاف الأذان
+                  </div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#526D61] dark:text-[#96ACA1]">
+                    {settings.prayerMatScanEnabled !== false
+                      ? 'مفعّل: يظل الأذان يعمل وقت الصلاة حتى تصوّر سجادة الصلاة (مع زر إيقاف فوري إذا كنت مشغولًا).'
+                      : 'مغلق حاليًا: يصلك تنبيه الأذان العادي فقط دون فتح ماسح الكاميرا.'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.prayerMatScanEnabled !== false}
+                aria-label="تفعيل أو تعطيل مسح سجادة الصلاة عند الأذان"
+                onClick={() =>
+                  onUpdateSettings({
+                    ...settings,
+                    prayerMatScanEnabled: settings.prayerMatScanEnabled === false,
+                  })
+                }
+                className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors ${
+                  settings.prayerMatScanEnabled !== false
+                    ? 'border-[#2F6F58] bg-[#2F6F58] dark:border-[#5E9E85] dark:bg-[#3B8067]'
+                    : 'border-[#2F6F58]/25 bg-[#DCE3DA] dark:border-[#5E9E85]/25 dark:bg-[#1B2420]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-6 w-6 rounded-full bg-white shadow transition-transform ${
+                    settings.prayerMatScanEnabled !== false
+                      ? '-translate-x-1'
+                      : '-translate-x-7'
+                  }`}
+                />
+              </button>
             </div>
 
             {notifStatus && (

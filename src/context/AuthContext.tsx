@@ -5,8 +5,7 @@ import {
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
-import { auth, googleProvider, testFirestoreConnection } from '@/src/firebase';
-import { upsertUserProfile } from '@/src/services/cloudSync';
+import { auth, googleProvider } from '@/src/firebase';
 
 interface AuthContextValue {
   user: User | null;
@@ -27,16 +26,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    void testFirestoreConnection();
-
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setAuthReady(true);
-      if (currentUser && currentUser.emailVerified) {
-        void upsertUserProfile(currentUser).catch((err) => {
-          console.error('Failed to sync user profile:', err);
-        });
-      }
     });
 
     return () => unsubscribe();
@@ -47,9 +39,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthError(null);
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      if (result.user && result.user.emailVerified) {
-        await upsertUserProfile(result.user);
-      }
       return result.user;
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code || '';

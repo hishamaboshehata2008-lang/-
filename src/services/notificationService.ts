@@ -25,6 +25,8 @@ const dhikrVoiceListeners = new Set<
 
 const AUDIO_CACHE_NAME = 'noor-islamic-audio-v1';
 const DHIKR_VOICE_CACHE_NAME = 'noor-adhkar-voice-v1';
+let adhanFallbackInterval: number | null = null;
+let dhikrStudioCooldownUntil = 0;
 
 function notifyAdhanListeners(playing: boolean) {
   adhanListeners.forEach((cb) => {
@@ -49,7 +51,13 @@ export function subscribeAdhanPlaying(cb: (playing: boolean) => void): () => voi
 }
 
 export function stopAdhanAudio(): void {
+  if (adhanFallbackInterval !== null) {
+    window.clearInterval(adhanFallbackInterval);
+    adhanFallbackInterval = null;
+  }
   if (activeAdhanAudio) {
+    activeAdhanAudio.onended = null;
+    activeAdhanAudio.onpause = null;
     activeAdhanAudio.pause();
     activeAdhanAudio.currentTime = 0;
   }
@@ -252,7 +260,17 @@ export async function playSoftAdhanChime(loop = false): Promise<boolean> {
     notifyAdhanListeners(false);
     return false;
   }
+  if (adhanFallbackInterval !== null) {
+    window.clearInterval(adhanFallbackInterval);
+    adhanFallbackInterval = null;
+  }
   playHijazResonanceFallback();
+  notifyAdhanListeners(true);
+  if (loop) {
+    adhanFallbackInterval = window.setInterval(() => {
+      playHijazResonanceFallback();
+    }, 2800);
+  }
   return true;
 }
 
@@ -374,25 +392,33 @@ export async function toggleSpeakDhikr(id: string, text: string): Promise<void> 
       const cached = await cache.match(cacheKeyUrl);
       if (cached && cached.ok) {
         blob = await cached.blob();
-      } else {
+      } else if (Date.now() >= dhikrStudioCooldownUntil) {
         const res = await fetch('/api/adhkar/speak', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id, text }),
         });
-        if (res.ok) {
+        if (res.status === 429) {
+          const retryHeader = Number(res.headers.get('Retry-After') || 0);
+          dhikrStudioCooldownUntil =
+            Date.now() + (retryHeader > 0 ? Math.min(retryHeader * 1000, 30 * 60 * 1000) : 10 * 60 * 1000);
+        } else if (res.ok) {
           const clone = res.clone();
           await cache.put(cacheKeyUrl, clone);
           blob = await res.blob();
         }
       }
-    } else {
+    } else if (Date.now() >= dhikrStudioCooldownUntil) {
       const res = await fetch('/api/adhkar/speak', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, text }),
       });
-      if (res.ok) {
+      if (res.status === 429) {
+        const retryHeader = Number(res.headers.get('Retry-After') || 0);
+        dhikrStudioCooldownUntil =
+          Date.now() + (retryHeader > 0 ? Math.min(retryHeader * 1000, 30 * 60 * 1000) : 10 * 60 * 1000);
+      } else if (res.ok) {
         blob = await res.blob();
       }
     }

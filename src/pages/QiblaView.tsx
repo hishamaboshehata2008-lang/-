@@ -123,7 +123,22 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
     };
   }, []);
 
+  const iosOrientationHandlerRef = useRef<((e: DeviceOrientationEvent) => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (iosOrientationHandlerRef.current) {
+        window.removeEventListener('deviceorientation', iosOrientationHandlerRef.current, true);
+        iosOrientationHandlerRef.current = null;
+      }
+    };
+  }, []);
+
   const handleRequestSensorPermission = async () => {
+    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) {
+      setSensorStatus('unsupported');
+      return;
+    }
     const DOE = window.DeviceOrientationEvent as unknown as {
       requestPermission?: () => Promise<'granted' | 'denied'>;
     };
@@ -131,6 +146,9 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
     try {
       const res = await DOE.requestPermission();
       if (res === 'granted') {
+        if (iosOrientationHandlerRef.current) {
+          window.removeEventListener('deviceorientation', iosOrientationHandlerRef.current, true);
+        }
         const handleOrientation = (e: DeviceOrientationEvent) => {
           const webkitHeading = (e as unknown as { webkitCompassHeading?: number }).webkitCompassHeading;
           if (typeof webkitHeading === 'number') {
@@ -141,6 +159,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
             setSensorStatus('active');
           }
         };
+        iosOrientationHandlerRef.current = handleOrientation;
         window.addEventListener('deviceorientation', handleOrientation, true);
         setSensorStatus('active');
       } else {

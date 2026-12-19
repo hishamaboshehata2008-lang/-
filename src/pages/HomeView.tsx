@@ -94,10 +94,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
           aria-hidden="true"
           className="absolute inset-0 bg-gradient-to-l from-[#0C110F]/95 via-[#111815]/88 to-[#111815]/80"
         />
-        <IslamicCornerFiligree position="tr" className="z-10 text-[#78B89F]/28" />
-        <IslamicCornerFiligree position="tl" className="z-10 text-[#78B89F]/28" />
-        <IslamicCornerFiligree position="br" className="z-10 text-[#78B89F]/22" />
-        <IslamicCornerFiligree position="bl" className="z-10 text-[#78B89F]/22" />
+        <IslamicCornerFiligree position="tr" className="z-10 text-[#C9A760]/42" />
+        <IslamicCornerFiligree position="tl" className="z-10 text-[#C9A760]/42" />
+        <IslamicCornerFiligree position="br" className="z-10 text-[#C9A760]/32" />
+        <IslamicCornerFiligree position="bl" className="z-10 text-[#C9A760]/32" />
 
         <div className="relative z-10 p-7 sm:p-9 lg:p-10">
           <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
@@ -281,11 +281,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
 
         {/* Daily Verified Ayah */}
-        <div className="relative overflow-hidden lg:col-span-7 rounded-3xl border border-[#2F6F58]/16 dark:border-[#5E9E85]/18 bg-white dark:bg-[#141D19] p-6 sm:p-7 flex flex-col justify-between islamic-lattice">
-          <IslamicCornerFiligree position="tr" className="text-[#2F6F58]/20 dark:text-[#78B89F]/20" />
-          <IslamicCornerFiligree position="tl" className="text-[#2F6F58]/20 dark:text-[#78B89F]/20" />
+        <div className="relative overflow-hidden lg:col-span-7 rounded-3xl border border-[#B5904B]/24 dark:border-[#C9A760]/24 bg-white dark:bg-[#141D19] p-6 sm:p-7 flex flex-col justify-between islamic-lattice">
+          <IslamicCornerFiligree position="tr" className="text-[#9E7C3B]/32 dark:text-[#C9A760]/32" />
+          <IslamicCornerFiligree position="tl" className="text-[#9E7C3B]/32 dark:text-[#C9A760]/32" />
           <div className="relative">
-            <IslamicArchCrest className="mb-2.5 text-[#2F6F58]/30 dark:text-[#78B89F]/30" />
+            <IslamicArchCrest className="mb-2.5 text-[#9E7C3B]/42 dark:text-[#C9A760]/40" />
             <div className="flex items-center justify-between text-xs text-[#2F6F58] dark:text-[#78B89F]">
               <span className="font-bold">آية اليوم</span>
               {dailyVerse && (
@@ -331,7 +331,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* Spacious Shortcuts Grid */}
       <section className="space-y-4">
-        <IslamicDivider label="أقسام التطبيق" className="text-[#2F6F58]/35 dark:text-[#78B89F]/35" />
+        <IslamicDivider label="أقسام التطبيق" className="text-[#9E7C3B]/48 dark:text-[#C9A760]/42" />
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-[#19382C] dark:text-[#DCEBE4]">الخدمات القرآنية واليومية</span>
           <span className="text-xs text-[#526D61] dark:text-[#96ACA1]">وصول سريع لجميع الخدمات</span>
@@ -345,9 +345,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className="group flex min-h-[84px] items-center gap-4 rounded-2xl border border-[#2F6F58]/14 dark:border-[#5E9E85]/16 bg-white dark:bg-[#141D19] p-5 text-right transition-all hover:border-[#2F6F58]/40 dark:hover:border-[#5E9E85]/35 hover:bg-[#EFF5F1] dark:hover:bg-[#18231E] active:scale-[0.98]"
+                className="group flex min-h-[84px] items-center gap-4 rounded-2xl border border-[#B5904B]/18 dark:border-[#C9A760]/18 bg-white dark:bg-[#141D19] p-5 text-right transition-all hover:border-[#B5904B]/48 dark:hover:border-[#C9A760]/45 hover:bg-[#FAF6EC] dark:hover:bg-[#18211C] active:scale-[0.98]"
               >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#2F6F58]/10 dark:bg-[#3B8067]/18 text-[#2F6F58] dark:text-[#78B89F] group-hover:bg-[#2F6F58]/16 dark:group-hover:bg-[#3B8067]/28 transition-colors">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#2F6F58]/10 dark:bg-[#3B8067]/18 text-[#2F6F58] dark:text-[#DFBE73] group-hover:bg-[#B5904B]/14 dark:group-hover:bg-[#C9A760]/20 transition-colors">
                   <Icon className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">

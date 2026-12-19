@@ -74,42 +74,15 @@ async function getOrCreateWelcomeNarratorWav(): Promise<Buffer | null> {
   if (!welcomeGenerationPromise) {
     welcomeGenerationPromise = (async () => {
       try {
-        const interaction = await audioAi.interactions.create({
-          model: 'gemini-3.8-flash-lite-tts',
-          input: [
-            {
-              type: 'text',
-              text: 'السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ... مَرْحَبًا بِكَ فِي تَطْبِيقِنَا نُور.',
-              annotations: [
-                {
-                  type: 'speech_metadata',
-                  style:
-                    'Warm, deep, dignified classical Arabic storyteller and audiobook narrator, rich resonant baritone voice, unhurried poetic cadence, serene spiritual atmosphere',
-                },
-              ],
-            },
-          ],
-          response_format: { type: 'audio' },
-          generation_config: {
-            speech_config: [
-              {
-                language: 'ar-EG',
-                voice: 'Charon',
-              },
-            ],
-          },
-          store: false,
-        });
-
-        const base64Audio = interaction.output_audio?.data;
-        if (!base64Audio) return null;
-        const wavBuffer = Buffer.from(base64Audio, 'base64');
-        fs.writeFileSync(WELCOME_WAV_FILE, wavBuffer);
-        cachedWelcomeWav = wavBuffer;
-        return wavBuffer;
-      } catch (err) {
-        console.error('Gemini TTS welcome voice generation error:', err);
-        return null;
+        const result = await synthesizeArabicTtsWav(
+          'السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ... مَرْحَبًا بِكَ فِي تَطْبِيقِنَا نُور.',
+          'Warm, deep, dignified classical Arabic storyteller and audiobook narrator, rich resonant baritone voice, unhurried poetic cadence, serene spiritual atmosphere',
+          'welcome'
+        );
+        if (!result.wav) return null;
+        fs.writeFileSync(WELCOME_WAV_FILE, result.wav);
+        cachedWelcomeWav = result.wav;
+        return result.wav;
       } finally {
         welcomeGenerationPromise = null;
       }
@@ -119,8 +92,8 @@ async function getOrCreateWelcomeNarratorWav(): Promise<Buffer | null> {
 }
 
 const ADHAN_SOURCE_URLS = [
-  'https://www.islamcan.com/audio/adhan/azan1.mp3',
-  'https://www.islamcan.com/audio/adhan/azan2.mp3',
+  'https://cdn.aladhan.com/audio/adhans/a1.mp3',
+  'https://cdn.aladhan.com/audio/adhans/a4.mp3',
 ];
 
 async function getOrFetchAdhanAudio(): Promise<{ buffer: Buffer; mime: string } | null> {
@@ -138,11 +111,18 @@ async function getOrFetchAdhanAudio(): Promise<{ buffer: Buffer; mime: string } 
     adhanFetchPromise = (async () => {
       for (const sourceUrl of ADHAN_SOURCE_URLS) {
         try {
-          const resp = await fetch(sourceUrl);
+          const resp = await fetch(sourceUrl, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (compatible; NoorApp/1.0)',
+              Accept: 'audio/mpeg,audio/*;q=0.9,*/*;q=0.1',
+            },
+          });
           if (!resp.ok) continue;
+          const ct = (resp.headers.get('content-type') || '').toLowerCase();
+          if (ct && !ct.includes('audio') && !ct.includes('octet-stream')) continue;
           const arr = await resp.arrayBuffer();
           const buf = Buffer.from(arr);
-          if (buf.length > 4096) {
+          if (buf.length > 16384) {
             fs.writeFileSync(ADHAN_MP3_FILE, buf);
             cachedAdhanMp3 = buf;
             return buf;
@@ -177,42 +157,15 @@ async function getOrCreateDhikrCompleteWav(): Promise<Buffer | null> {
   if (!dhikrCompletePromise) {
     dhikrCompletePromise = (async () => {
       try {
-        const interaction = await audioAi.interactions.create({
-          model: 'gemini-3.8-flash-lite-tts',
-          input: [
-            {
-              type: 'text',
-              text: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ... تَقَبَّلَ اللَّهُ ذِكْرَكُمْ.',
-              annotations: [
-                {
-                  type: 'speech_metadata',
-                  style:
-                    'Serene, tranquil, reverent classical Arabic reciter tone, calm peaceful pace, spiritual warmth',
-                },
-              ],
-            },
-          ],
-          response_format: { type: 'audio' },
-          generation_config: {
-            speech_config: [
-              {
-                language: 'ar-EG',
-                voice: 'Charon',
-              },
-            ],
-          },
-          store: false,
-        });
-
-        const base64Audio = interaction.output_audio?.data;
-        if (!base64Audio) return null;
-        const wavBuffer = Buffer.from(base64Audio, 'base64');
-        fs.writeFileSync(DHIKR_COMPLETE_WAV_FILE, wavBuffer);
-        cachedDhikrCompleteWav = wavBuffer;
-        return wavBuffer;
-      } catch (err) {
-        console.error('Gemini TTS dhikr completion generation error:', err);
-        return null;
+        const result = await synthesizeArabicTtsWav(
+          'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ... تَقَبَّلَ اللَّهُ ذِكْرَكُمْ.',
+          'Serene, tranquil, reverent classical Arabic reciter tone, calm peaceful pace, spiritual warmth',
+          'dhikr-complete'
+        );
+        if (!result.wav) return null;
+        fs.writeFileSync(DHIKR_COMPLETE_WAV_FILE, result.wav);
+        cachedDhikrCompleteWav = result.wav;
+        return result.wav;
       } finally {
         dhikrCompletePromise = null;
       }
@@ -221,65 +174,71 @@ async function getOrCreateDhikrCompleteWav(): Promise<Buffer | null> {
   return dhikrCompletePromise;
 }
 
-const dhikrSpeechMemoryCache = new Map<string, Buffer>();
-const dhikrSpeechInFlight = new Map<string, Promise<Buffer | null>>();
+const TTS_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'] as const;
+const ttsModelCooldownUntil = new Map<string, number>();
 
-function prepareDhikrTextForSpeech(rawText: string): string {
-  return rawText
-    .replace(/[﴿﴾[\]]/g, ' ')
-    .replace(/\s*\*\s*/g, '، ')
-    .replace(/\s*·\s*/g, '، ')
-    .replace(/\.\.\./g, '، ')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
+function isRateLimitError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { status?: number; code?: string; message?: string; body?: string };
+  if (e.status === 429 || e.code === 'too_many_requests') return true;
+  const text = `${e.message || ''} ${e.body || ''}`;
+  return /429|rate limit|too_many_requests|quota/i.test(text);
 }
 
-async function getOrCreateDhikrSpeechWav(rawId: string, rawText: string): Promise<Buffer | null> {
-  const safeId = (rawId || 'dhikr').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || 'dhikr';
-  const speechText = prepareDhikrTextForSpeech(rawText);
-  if (!speechText) return null;
+function parseRetryAfterMs(err: unknown): number {
+  const defaultMs = 30 * 60 * 1000;
+  if (!err || typeof err !== 'object') return defaultMs;
+  const e = err as { message?: string; body?: string };
+  const text = `${e.message || ''} ${e.body || ''}`;
+  const match = text.match(/retry in\s+(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/i);
+  if (!match) return defaultMs;
+  const hours = Number(match[1] || 0);
+  const mins = Number(match[2] || 0);
+  const secs = Number(match[3] || 0);
+  const totalMs = (hours * 3600 + mins * 60 + secs) * 1000;
+  return totalMs > 5000 ? Math.min(totalMs, 6 * 60 * 60 * 1000) : defaultMs;
+}
 
-  const hash = crypto.createHash('sha256').update(speechText).digest('hex').slice(0, 12);
-  const cacheKey = `${safeId}-${hash}`;
+function getAvailableTtsModels(): string[] {
+  const now = Date.now();
+  return TTS_MODELS.filter((m) => (ttsModelCooldownUntil.get(m) || 0) <= now);
+}
 
-  const memHit = dhikrSpeechMemoryCache.get(cacheKey);
-  if (memHit) return memHit;
-
-  ensureCacheDir();
-  if (!fs.existsSync(DHIKR_CACHE_DIR)) {
-    fs.mkdirSync(DHIKR_CACHE_DIR, { recursive: true });
+function getEarliestRetryAfterSec(): number {
+  const now = Date.now();
+  let earliest = Infinity;
+  for (const m of TTS_MODELS) {
+    const until = ttsModelCooldownUntil.get(m) || 0;
+    if (until > now && until < earliest) earliest = until;
   }
-  const diskFile = path.join(DHIKR_CACHE_DIR, `${cacheKey}.wav`);
-  if (fs.existsSync(diskFile)) {
-    const buf = fs.readFileSync(diskFile);
-    if (buf.length > 1024) {
-      if (dhikrSpeechMemoryCache.size > 64) {
-        const oldest = dhikrSpeechMemoryCache.keys().next().value;
-        if (oldest) dhikrSpeechMemoryCache.delete(oldest);
-      }
-      dhikrSpeechMemoryCache.set(cacheKey, buf);
-      return buf;
-    }
+  return earliest === Infinity ? 60 : Math.max(10, Math.ceil((earliest - now) / 1000));
+}
+
+async function synthesizeArabicTtsWav(
+  text: string,
+  style: string,
+  label: string
+): Promise<{ wav: Buffer | null; rateLimited: boolean }> {
+  if (!audioAi) return { wav: null, rateLimited: false };
+
+  const candidates = getAvailableTtsModels();
+  if (candidates.length === 0) {
+    return { wav: null, rateLimited: true };
   }
 
-  if (!audioAi) return null;
-
-  const existing = dhikrSpeechInFlight.get(cacheKey);
-  if (existing) return existing;
-
-  const promise = (async () => {
+  let sawRateLimit = false;
+  for (const model of candidates) {
     try {
       const interaction = await audioAi.interactions.create({
-        model: 'gemini-3.8-flash-lite-tts',
+        model,
         input: [
           {
             type: 'text',
-            text: speechText,
+            text,
             annotations: [
               {
                 type: 'speech_metadata',
-                style:
-                  'Reverent, serene classical Arabic reciter voice with crystal-clear pronunciation and accurate Arabic diacritics, unhurried devotional cadence',
+                style,
               },
             ],
           },
@@ -297,18 +256,88 @@ async function getOrCreateDhikrSpeechWav(rawId: string, rawText: string): Promis
       });
 
       const base64Audio = interaction.output_audio?.data;
-      if (!base64Audio) return null;
-      const wavBuffer = Buffer.from(base64Audio, 'base64');
-      fs.writeFileSync(diskFile, wavBuffer);
+      if (base64Audio) {
+        return { wav: Buffer.from(base64Audio, 'base64'), rateLimited: false };
+      }
+    } catch (err) {
+      if (isRateLimitError(err)) {
+        sawRateLimit = true;
+        const retryMs = parseRetryAfterMs(err);
+        ttsModelCooldownUntil.set(model, Date.now() + retryMs);
+        console.warn(`[TTS] ${model} rate-limited during ${label}; cooling down for ${Math.round(retryMs / 60000)}m.`);
+      } else {
+        console.warn(`[TTS] ${model} failed during ${label}:`, err instanceof Error ? err.message : err);
+      }
+    }
+  }
+
+  return { wav: null, rateLimited: sawRateLimit };
+}
+
+const dhikrSpeechMemoryCache = new Map<string, Buffer>();
+const dhikrSpeechInFlight = new Map<string, Promise<{ wav: Buffer | null; rateLimited: boolean }>>();
+
+function prepareDhikrTextForSpeech(rawText: string): string {
+  return rawText
+    .replace(/[﴿﴾[\]]/g, ' ')
+    .replace(/\s*\*\s*/g, '، ')
+    .replace(/\s*·\s*/g, '، ')
+    .replace(/\.\.\./g, '، ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+async function getOrCreateDhikrSpeechWav(
+  rawId: string,
+  rawText: string
+): Promise<{ wav: Buffer | null; rateLimited: boolean }> {
+  const safeId = (rawId || 'dhikr').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || 'dhikr';
+  const speechText = prepareDhikrTextForSpeech(rawText);
+  if (!speechText) return { wav: null, rateLimited: false };
+
+  const hash = crypto.createHash('sha256').update(speechText).digest('hex').slice(0, 12);
+  const cacheKey = `${safeId}-${hash}`;
+
+  const memHit = dhikrSpeechMemoryCache.get(cacheKey);
+  if (memHit) return { wav: memHit, rateLimited: false };
+
+  ensureCacheDir();
+  if (!fs.existsSync(DHIKR_CACHE_DIR)) {
+    fs.mkdirSync(DHIKR_CACHE_DIR, { recursive: true });
+  }
+  const diskFile = path.join(DHIKR_CACHE_DIR, `${cacheKey}.wav`);
+  if (fs.existsSync(diskFile)) {
+    const buf = fs.readFileSync(diskFile);
+    if (buf.length > 1024) {
       if (dhikrSpeechMemoryCache.size > 64) {
         const oldest = dhikrSpeechMemoryCache.keys().next().value;
         if (oldest) dhikrSpeechMemoryCache.delete(oldest);
       }
-      dhikrSpeechMemoryCache.set(cacheKey, wavBuffer);
-      return wavBuffer;
-    } catch (err) {
-      console.error('Gemini TTS dhikr speech error:', err);
-      return null;
+      dhikrSpeechMemoryCache.set(cacheKey, buf);
+      return { wav: buf, rateLimited: false };
+    }
+  }
+
+  if (!audioAi) return { wav: null, rateLimited: false };
+
+  const existing = dhikrSpeechInFlight.get(cacheKey);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    try {
+      const result = await synthesizeArabicTtsWav(
+        speechText,
+        'Reverent, serene classical Arabic reciter voice with crystal-clear pronunciation and accurate Arabic diacritics, unhurried devotional cadence',
+        'dhikr'
+      );
+      if (!result.wav) return result;
+      fs.writeFileSync(diskFile, result.wav);
+      if (dhikrSpeechMemoryCache.size > 64) {
+        const oldest = dhikrSpeechMemoryCache.keys().next().value;
+        if (oldest) dhikrSpeechMemoryCache.delete(oldest);
+      }
+      dhikrSpeechMemoryCache.set(cacheKey, result.wav);
+      return result;
     } finally {
       dhikrSpeechInFlight.delete(cacheKey);
     }
@@ -745,15 +774,28 @@ async function startServer() {
       return;
     }
 
-    const wav = await getOrCreateDhikrSpeechWav(id, text);
-    if (!wav) {
-      res.status(503).json({ error: 'Dhikr speech synthesis unavailable' });
+    const result = await getOrCreateDhikrSpeechWav(id, text);
+    if (!result.wav) {
+      if (result.rateLimited) {
+        const retryAfterSec = getEarliestRetryAfterSec();
+        res.setHeader('Retry-After', String(retryAfterSec));
+        res.status(429).json({
+          error: 'تم الوصول إلى الحد اليومي المؤقت لصوت الأذكار',
+          fallback: 'browser_tts',
+          retryAfterSec,
+        });
+        return;
+      }
+      res.status(503).json({
+        error: 'Dhikr speech synthesis unavailable',
+        fallback: 'browser_tts',
+      });
       return;
     }
     res.setHeader('Content-Type', 'audio/wav');
-    res.setHeader('Content-Length', String(wav.length));
+    res.setHeader('Content-Length', String(result.wav.length));
     res.setHeader('Cache-Control', 'public, max-age=2592000');
-    res.send(wav);
+    res.send(result.wav);
   });
 
   // Verify Prayer Mat (سجادة الصلاة) from camera frame via Gemini Vision

@@ -93,7 +93,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
               src="/src/assets/images/noor_quran_emblem_1797607559887.jpg"
               alt="شعار نور"
               referrerPolicy="no-referrer"
-              className="mx-auto h-18 w-18 rounded-2xl border border-[#2F6F58]/28 dark:border-[#5E9E85]/35 object-cover shadow-md"
+              className="mx-auto h-24 w-24 rounded-full object-cover [mask-image:radial-gradient(circle,black_55%,transparent_94%)]"
             />
 
             <div className="space-y-2.5">

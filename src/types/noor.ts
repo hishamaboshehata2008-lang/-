@@ -139,6 +139,7 @@ export interface PrayerSettings {
   madhab: AsrMadhabId;
   notificationsEnabled: boolean;
   adhanAudioEnabled: boolean;
+  prayerMatScanEnabled?: boolean;
   perPrayerAlerts: Record<PrayerNameKey, boolean>;
 }
 

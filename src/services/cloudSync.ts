@@ -7,9 +7,8 @@ import {
   getDocs,
   limit,
   query,
+  runTransaction,
   serverTimestamp,
-  setDoc,
-  updateDoc,
   where,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '@/src/firebase';
@@ -29,46 +28,88 @@ export interface SyncedPreferencesPayload {
   khatmahCompletedCount?: number;
 }
 
+const textEncoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+const inFlightProfiles = new Map<string, Promise<void>>();
+
+function truncateUtf8(input: string, maxBytes: number): string {
+  const str = input.trim();
+  if (!textEncoder) return str.slice(0, maxBytes);
+  if (textEncoder.encode(str).length <= maxBytes) return str;
+  let result = '';
+  let bytes = 0;
+  for (const char of str) {
+    const charBytes = textEncoder.encode(char).length;
+    if (bytes + charBytes > maxBytes) break;
+    result += char;
+    bytes += charBytes;
+  }
+  return result.trim();
+}
+
 export function toFirestoreBookmarkId(rawId: string): string {
   return rawId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
 }
 
 function safeDisplayName(user: User): string {
   const raw = (user.displayName || user.email?.split('@')[0] || 'مستخدم نور').trim();
-  return raw.slice(0, 120) || 'مستخدم نور';
+  return truncateUtf8(raw, 110) || 'مستخدم نور';
 }
 
 export async function upsertUserProfile(user: User): Promise<void> {
   if (!user.emailVerified || !user.email) return;
+
+  const existingPromise = inFlightProfiles.get(user.uid);
+  if (existingPromise) return existingPromise;
+
   const userPath = `users/${user.uid}`;
   const ref = doc(db, 'users', user.uid);
   const displayName = safeDisplayName(user);
-  const email = user.email.slice(0, 160);
-  const photoURL = user.photoURL && user.photoURL.length <= 500 ? user.photoURL : undefined;
+  const email = truncateUtf8(user.email, 160);
+  const photoURL =
+    user.photoURL && user.photoURL.length <= 500 ? user.photoURL : undefined;
 
-  try {
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      const payload: Record<string, unknown> = {
-        uid: user.uid,
-        displayName,
-        email,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-      if (photoURL) payload.photoURL = photoURL;
-      await setDoc(ref, payload);
-    } else {
-      const updatePayload: Record<string, unknown> = {
-        displayName,
-        updatedAt: serverTimestamp(),
-      };
-      if (photoURL) updatePayload.photoURL = photoURL;
-      await updateDoc(ref, updatePayload);
+  let currentOp: OperationType = OperationType.WRITE;
+
+  const task = (async () => {
+    try {
+      await runTransaction(db, async (tx) => {
+        currentOp = OperationType.GET;
+        const snap = await tx.get(ref);
+        if (!snap.exists()) {
+          currentOp = OperationType.CREATE;
+          const payload: Record<string, unknown> = {
+            uid: user.uid,
+            displayName,
+            email,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          if (photoURL) payload.photoURL = photoURL;
+          tx.set(ref, payload);
+        } else {
+          const data = snap.data();
+          const nameChanged = data.displayName !== displayName;
+          const photoChanged = Boolean(photoURL) && data.photoURL !== photoURL;
+          if (!nameChanged && !photoChanged) return;
+
+          currentOp = OperationType.UPDATE;
+          const updatePayload: Record<string, unknown> = {
+            displayName,
+            updatedAt: serverTimestamp(),
+          };
+          if (photoURL) updatePayload.photoURL = photoURL;
+          tx.update(ref, updatePayload);
+        }
+      });
+    } catch (err) {
+      handleFirestoreError(err, currentOp, userPath);
+    } finally {
+      inFlightProfiles.delete(user.uid);
     }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, userPath);
-  }
+  })();
+
+  inFlightProfiles.set(user.uid, task);
+  return task;
 }
 
 export async function saveCloudPreferences(
@@ -81,7 +122,7 @@ export async function saveCloudPreferences(
 
   const cleanFontSize = Math.max(18, Math.min(56, Number(prefs.quranFontSize) || 28));
   const cleanGoal = Math.max(1, Math.min(100, Number(prefs.dailyPageGoal) || 4));
-  const cleanReciter = (prefs.defaultReciterId || 'alafasy').slice(0, 64);
+  const cleanReciter = truncateUtf8(prefs.defaultReciterId || 'alafasy', 64) || 'alafasy';
 
   const payload: Record<string, unknown> = {
     uid: user.uid,
@@ -108,7 +149,7 @@ export async function saveCloudPreferences(
     payload.lastAyahNumber = prefs.lastAyahNumber;
   }
   if (typeof prefs.lastSurahName === 'string' && prefs.lastSurahName.trim()) {
-    payload.lastSurahName = prefs.lastSurahName.trim().slice(0, 100);
+    payload.lastSurahName = truncateUtf8(prefs.lastSurahName, 95);
   }
   if (typeof prefs.lastPage === 'number' && prefs.lastPage >= 1 && prefs.lastPage <= 604) {
     payload.lastPage = prefs.lastPage;
@@ -120,17 +161,24 @@ export async function saveCloudPreferences(
     payload.khatmahCompletedCount = Math.min(10000, Math.floor(prefs.khatmahCompletedCount));
   }
 
+  let currentOp: OperationType = OperationType.WRITE;
+
   try {
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      await setDoc(ref, payload);
-    } else {
-      const updatePayload = { ...payload };
-      delete updatePayload.uid;
-      await updateDoc(ref, updatePayload);
-    }
+    await runTransaction(db, async (tx) => {
+      currentOp = OperationType.GET;
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        currentOp = OperationType.CREATE;
+        tx.set(ref, payload);
+      } else {
+        currentOp = OperationType.UPDATE;
+        const updatePayload = { ...payload };
+        delete updatePayload.uid;
+        tx.update(ref, updatePayload);
+      }
+    });
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, prefPath);
+    handleFirestoreError(err, currentOp, prefPath);
   }
 }
 
@@ -218,17 +266,25 @@ export async function addCloudBookmark(user: User, item: BookmarkItem): Promise<
   if (!user.emailVerified) return;
   const docId = toFirestoreBookmarkId(item.id);
   const path = `users/${user.uid}/bookmarks/${docId}`;
+  const ref = doc(db, 'users', user.uid, 'bookmarks', docId);
+  let currentOp: OperationType = OperationType.CREATE;
   try {
-    await setDoc(doc(db, 'users', user.uid, 'bookmarks', docId), {
-      uid: user.uid,
-      surahNumber: Math.max(1, Math.min(114, item.surahNumber)),
-      ayahNumber: Math.max(1, Math.min(286, item.ayahNumber)),
-      surahName: item.surahName.slice(0, 100),
-      text: item.text.slice(0, 2000),
-      createdAt: serverTimestamp(),
+    await runTransaction(db, async (tx) => {
+      currentOp = OperationType.GET;
+      const snap = await tx.get(ref);
+      if (snap.exists()) return;
+      currentOp = OperationType.CREATE;
+      tx.set(ref, {
+        uid: user.uid,
+        surahNumber: Math.max(1, Math.min(114, item.surahNumber)),
+        ayahNumber: Math.max(1, Math.min(286, item.ayahNumber)),
+        surahName: truncateUtf8(item.surahName, 95) || 'سورة',
+        text: truncateUtf8(item.text, 1900) || 'آية',
+        createdAt: serverTimestamp(),
+      });
     });
   } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, path);
+    handleFirestoreError(err, currentOp, path);
   }
 }
 

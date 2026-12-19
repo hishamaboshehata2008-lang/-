@@ -60,6 +60,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode; defaultReciter
 }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
+  const pendingStartListenerRef = useRef<(() => void) | null>(null);
 
   const [track, setTrack] = useState<ActiveTrack | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -88,6 +89,10 @@ export const AudioProvider: React.FC<{ children: React.ReactNode; defaultReciter
   }, [refreshDownloads]);
 
   const cleanupObjectUrl = () => {
+    if (pendingStartListenerRef.current && audioRef.current) {
+      audioRef.current.removeEventListener('loadedmetadata', pendingStartListenerRef.current);
+      pendingStartListenerRef.current = null;
+    }
     if (objectUrlRef.current) {
       URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = null;
@@ -251,7 +256,11 @@ export const AudioProvider: React.FC<{ children: React.ReactNode; defaultReciter
         const applyStart = () => {
           audio.currentTime = startAt;
           audio.removeEventListener('loadedmetadata', applyStart);
+          if (pendingStartListenerRef.current === applyStart) {
+            pendingStartListenerRef.current = null;
+          }
         };
+        pendingStartListenerRef.current = applyStart;
         audio.addEventListener('loadedmetadata', applyStart);
       }
 
