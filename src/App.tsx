@@ -73,7 +73,12 @@ import type {
   PrayerSettings,
   TasbeehState,
   WirdState,
-} from '@/src/types/noor';
+}
+  from '@/src/types/noor';
+  
+ import { App as CapacitorApp } from '@capacitor/app';
+import { StatusBar } from '@capacitor/status-bar'; 
+  
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
