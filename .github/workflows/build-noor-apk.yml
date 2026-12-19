@@ -48,7 +48,14 @@ jobs:
 
       - name: Add Android platform
         run: npx cap add android
+      - name: Install Capacitor Assets
+        run: npm install --no-save @capacitor/assets
 
+      - name: Prepare app icon
+        run: cp assets/pwa-512x512.png assets/icon.png
+
+      - name: Generate Android app icon
+        run: npx @capacitor/assets generate --android
       - name: Sync Android project
         run: npx cap sync android
 
