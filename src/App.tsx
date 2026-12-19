@@ -177,6 +177,22 @@ export default function App() {
     });
   }, [appSettings.welcomeSoundEnabled]);
 
+    useEffect(() => {
+    void StatusBar.hide();
+
+    const backListener = CapacitorApp.addListener('backButton', () => {
+      if (activeSection !== 'home') {
+        setActiveSection('home');
+      } else {
+        // Stay in the app instead of exiting.
+      }
+    });
+
+    return () => {
+      void backListener.then(listener => listener.remove());
+    };
+  }, [activeSection]);
+  
   // Preload narrator, Adhan, and dhikr completion audio immediately & play welcome
   useEffect(() => {
     preloadAllIslamicAudio();
