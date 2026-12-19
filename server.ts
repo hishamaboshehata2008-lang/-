@@ -693,6 +693,7 @@ const ALLOWED_AUDIO_HOSTS = new Set([
   'download.quranicaudio.com',
   'cdn.islamic.network',
   'everyayah.com',
+  'cdn.mp3quran.net',
   'server7.mp3quran.net',
   'server8.mp3quran.net',
   'server12.mp3quran.net',
@@ -1063,50 +1064,134 @@ async function startServer() {
     }
   });
 
-  // Strictly allowlisted MP3 proxy for offline IndexedDB download & CORS-safe playback
-  app.get('/api/audio-proxy', async (req, res) => {
+  // Strictly allowlisted MP3 proxy with HTTP Range support (206 Partial Content) for Online streaming & resumable Offline downloads
+  const VALID_AUDIO_CONTENT_TYPE_RE = /^(audio\/|application\/octet-stream|binary\/octet-stream)/i;
+
+  function parseAllowedAudioTarget(rawTarget: unknown): URL | null {
+    const target = typeof rawTarget === 'string' ? rawTarget : '';
+    if (!target) return null;
     try {
-      const target = typeof req.query.url === 'string' ? req.query.url : '';
-      if (!target) {
+      const parsed = new URL(target);
+      if (parsed.protocol !== 'https:' || !ALLOWED_AUDIO_HOSTS.has(parsed.hostname)) {
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  async function handleAudioProxy(req: express.Request, res: express.Response, isHead: boolean) {
+    try {
+      const rawTarget = typeof req.query.url === 'string' ? req.query.url : '';
+      if (!rawTarget) {
         res.status(400).json({ error: 'Missing url parameter' });
         return;
       }
-
-      let parsed: URL;
-      try {
-        parsed = new URL(target);
-      } catch {
-        res.status(400).json({ error: 'Invalid URL' });
-        return;
-      }
-
-      if (parsed.protocol !== 'https:' || !ALLOWED_AUDIO_HOSTS.has(parsed.hostname)) {
+      const parsed = parseAllowedAudioTarget(rawTarget);
+      if (!parsed) {
         res.status(403).json({ error: 'Audio host not allowed' });
         return;
       }
 
-      const upstream = await fetch(parsed.toString());
-      if (!upstream.ok || !upstream.body) {
+      const upstreamHeaders: Record<string, string> = {
+        'User-Agent': 'Mozilla/5.0 (compatible; NoorApp/1.0)',
+        Accept: 'audio/mpeg,audio/*;q=0.9,*/*;q=0.1',
+      };
+      const rangeHeader = req.headers.range;
+      if (typeof rangeHeader === 'string' && /^bytes=\d*-\d*$/i.test(rangeHeader.trim())) {
+        upstreamHeaders.Range = rangeHeader.trim();
+      }
+
+      const controller = new AbortController();
+      res.on('close', () => {
+        if (!res.writableEnded) {
+          controller.abort();
+        }
+      });
+
+      const upstream = await fetch(parsed.toString(), {
+        method: isHead ? 'HEAD' : 'GET',
+        headers: upstreamHeaders,
+        signal: controller.signal,
+      });
+
+      if (!upstream.ok && upstream.status !== 206) {
         res.status(upstream.status || 502).json({ error: 'Audio upstream error' });
         return;
       }
 
       const contentType = upstream.headers.get('content-type') || 'audio/mpeg';
+      if (!VALID_AUDIO_CONTENT_TYPE_RE.test(contentType)) {
+        res.status(502).json({ error: 'Upstream did not return valid audio data' });
+        return;
+      }
+
       const contentLength = upstream.headers.get('content-length');
-      res.setHeader('Content-Type', contentType);
+      const contentRange = upstream.headers.get('content-range');
+      const acceptRanges = upstream.headers.get('accept-ranges') || 'bytes';
+      const etag = upstream.headers.get('etag');
+
+      res.status(upstream.status === 206 ? 206 : 200);
+      res.setHeader('Content-Type', contentType.includes('audio/') ? contentType : 'audio/mpeg');
+      res.setHeader('Accept-Ranges', acceptRanges);
       if (contentLength) {
         res.setHeader('Content-Length', contentLength);
       }
-      res.setHeader('Cache-Control', 'public, max-age=86400');
+      if (contentRange) {
+        res.setHeader('Content-Range', contentRange);
+      }
+      if (etag) {
+        res.setHeader('ETag', etag);
+      }
+      res.setHeader('Cache-Control', 'no-transform, public, max-age=86400');
 
-      const nodeStream = Readable.fromWeb(upstream.body as unknown as import('stream/web').ReadableStream);
+      if (isHead || !upstream.body) {
+        res.end();
+        return;
+      }
+
+      const nodeStream = Readable.fromWeb(
+        upstream.body as unknown as import('stream/web').ReadableStream
+      );
+      nodeStream.on('error', () => {
+        if (!res.headersSent) {
+          res.status(502).json({ error: 'Audio stream interrupted' });
+        } else {
+          res.end();
+        }
+      });
+      res.on('close', () => {
+        if (!res.writableEnded) {
+          nodeStream.destroy();
+        }
+      });
       nodeStream.pipe(res);
     } catch (err) {
+      const name = (err as { name?: string })?.name;
+      if (name === 'AbortError') return;
       console.error('Audio proxy error:', err);
       if (!res.headersSent) {
         res.status(502).json({ error: 'Audio download failed' });
       }
     }
+  }
+
+  app.head('/api/audio-proxy', (req, res) => {
+    void handleAudioProxy(req, res, true);
+  });
+
+  app.get('/api/audio-proxy', (req, res) => {
+    void handleAudioProxy(req, res, false);
+  });
+
+  app.get('/api/connectivity', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      online: true,
+      serverTime: new Date().toISOString(),
+      audioHosts: Array.from(ALLOWED_AUDIO_HOSTS),
+    });
   });
 
   const isProd = process.env.NODE_ENV === 'production';

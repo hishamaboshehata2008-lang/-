@@ -173,6 +173,19 @@ export interface DownloadedSurahRecord {
   surahName: string;
   sizeBytes: number;
   downloadedAt: number;
+  verified?: boolean;
+}
+
+export interface DownloadPartRecord {
+  key: string; // `${reciterId}:${surahNumber}`
+  reciterId: string;
+  reciterName: string;
+  surahNumber: number;
+  surahName: string;
+  bytesReceived: number;
+  totalBytes: number;
+  etag?: string;
+  updatedAt: number;
 }
 
 export type KhatmahPrayerId = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';

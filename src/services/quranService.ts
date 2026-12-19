@@ -1,4 +1,5 @@
 import { DAILY_VERSE_REFS } from '@/src/data/adhkar';
+import { hasBackendApi, resolveApiUrl } from '@/src/services/apiBase';
 import { getCachedTafsir, saveCachedTafsir } from '@/src/services/storage';
 import type { AyahItem, MuyassarSurah, SurahItem } from '@/src/types/noor';
 
@@ -154,20 +155,54 @@ export async function getAyahTafsir(
   const cacheKey = `${editionId}:${ayahKey}`;
 
   const cached = await getCachedTafsir(cacheKey);
+  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+
+  if (!isOnline) {
+    if (cached) {
+      return { text: cached, sourceLabel, fromCache: true };
+    }
+    throw new Error('أنت غير متصل بالإنترنت. يرجى استخدام التفسير الميسر المتاح دون إنترنت.');
+  }
+
+  // Online-first: try Backend when available, then official Quran.com v4 API directly (for standalone APK)
+  const tafsirCandidates: Array<{ url: string; direct: boolean }> = hasBackendApi()
+    ? [
+        { url: resolveApiUrl(`/api/tafsir/${editionId}/${ayahKey}`), direct: false },
+        { url: `https://api.quran.com/api/v4/tafsirs/${editionId}/by_ayah/${ayahKey}`, direct: true },
+      ]
+    : [{ url: `https://api.quran.com/api/v4/tafsirs/${editionId}/by_ayah/${ayahKey}`, direct: true }];
+
+  for (const candidate of tafsirCandidates) {
+    try {
+      const res = await fetch(candidate.url, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('json')) continue;
+      const raw = (await res.json()) as { text?: string; tafsir?: { text?: string } };
+      const rawText = candidate.direct ? raw.tafsir?.text || '' : raw.text || '';
+      const text = candidate.direct
+        ? rawText
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/&nbsp;/g, ' ')
+            .replace(/&amp;/g, '&')
+            .replace(/&quot;/g, '"')
+            .replace(/&#39;/g, "'")
+            .replace(/\s+/g, ' ')
+            .trim()
+        : rawText;
+      if (text) {
+        await saveCachedTafsir(cacheKey, text);
+        return { text, sourceLabel, fromCache: false };
+      }
+    } catch {
+      // Try next source
+    }
+  }
+
   if (cached) {
     return { text: cached, sourceLabel, fromCache: true };
   }
-
-  const res = await fetch(`/api/tafsir/${editionId}/${ayahKey}`);
-  if (!res.ok) {
-    throw new Error('تعذر جلب التفسير حاليًا. تأكد من اتصالك بالإنترنت أو استخدم التفسير الميسر المتاح دون إنترنت.');
-  }
-  const data = (await res.json()) as { text?: string };
-  const text = data.text || '';
-  if (text) {
-    await saveCachedTafsir(cacheKey, text);
-  }
-  return { text, sourceLabel, fromCache: false };
+  throw new Error('تعذر جلب التفسير حاليًا. تأكد من اتصالك بالإنترنت أو استخدم التفسير الميسر المتاح دون إنترنت.');
 }
 
 export interface DailyVerseData {

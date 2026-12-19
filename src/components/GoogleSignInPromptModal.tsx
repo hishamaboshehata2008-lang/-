@@ -49,8 +49,19 @@ export const GoogleSignInPromptModal: React.FC<GoogleSignInPromptModalProps> = (
         onDismiss();
       }
     };
+    const onBack = (e: Event) => {
+      e.preventDefault();
+      if (!signingIn) {
+        clearAuthError();
+        onDismiss();
+      }
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('noor:android-back', onBack);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('noor:android-back', onBack);
+    };
   }, [open, signingIn, onDismiss, clearAuthError]);
 
   if (!open) return null;

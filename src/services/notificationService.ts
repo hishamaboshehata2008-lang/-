@@ -1,3 +1,5 @@
+import { hasBackendApi, resolveApiUrl } from '@/src/services/apiBase';
+
 let sharedAudioCtx: AudioContext | null = null;
 let cachedWelcomeUrl: string | null = null;
 let preloadPromise: Promise<string | null> | null = null;
@@ -82,62 +84,54 @@ function getAudioContext(): AudioContext | null {
   }
 }
 
-async function fetchAndCacheAudioBlobUrl(endpoint: string): Promise<string | null> {
-  try {
-    let blob: Blob | null = null;
-    if ('caches' in window) {
-      const cache = await caches.open(AUDIO_CACHE_NAME);
-      const cached = await cache.match(endpoint);
-      if (cached && cached.ok) {
-        blob = await cached.blob();
+async function fetchAndCacheAudioBlobUrl(candidates: string[]): Promise<string | null> {
+  for (const endpoint of candidates) {
+    try {
+      let blob: Blob | null = null;
+      if ('caches' in window) {
+        const cache = await caches.open(AUDIO_CACHE_NAME);
+        const cached = await cache.match(endpoint);
+        if (cached && cached.ok) {
+          const ct = cached.headers.get('content-type') || '';
+          if (!ct.includes('text/html')) {
+            blob = await cached.blob();
+          }
+        }
+        if (!blob) {
+          const res = await fetch(endpoint);
+          const ct = res.headers.get('content-type') || '';
+          if (res.ok && !ct.includes('text/html')) {
+            await cache.put(endpoint, res.clone());
+            blob = await res.blob();
+          }
+        }
       } else {
         const res = await fetch(endpoint);
-        if (res.ok) {
-          await cache.put(endpoint, res.clone());
+        const ct = res.headers.get('content-type') || '';
+        if (res.ok && !ct.includes('text/html')) {
           blob = await res.blob();
         }
       }
-    } else {
-      const res = await fetch(endpoint);
-      if (res.ok) {
-        blob = await res.blob();
+      if (blob && blob.size > 1024) {
+        return URL.createObjectURL(blob);
       }
+    } catch {
+      // Try next fallback candidate
     }
-    if (!blob || blob.size === 0) return null;
-    return URL.createObjectURL(blob);
-  } catch {
-    return null;
   }
+  return null;
 }
 
 export async function preloadAdhanAudio(): Promise<string | null> {
   if (cachedAdhanUrl) return cachedAdhanUrl;
-  if (!adhanPreloadPromise) {
-     adhanPreloadPromise = fetchAndCacheAudioBlobUrl('https://noor-backend.elazabheshoo.workers.dev/api/islamic-sound/adhan')
-      .then((url) => {
-        if (url) cachedAdhanUrl = url;
-        return url;
-      })
-      .finally(() => {
-        adhanPreloadPromise = null;
-      });
-  }
-  return adhanPreloadPromise;
+  cachedAdhanUrl = '/audio/adhan-makkah.mp3';
+  return cachedAdhanUrl;
 }
 
 export async function preloadDhikrCompleteAudio(): Promise<string | null> {
   if (cachedDhikrCompleteUrl) return cachedDhikrCompleteUrl;
-  if (!dhikrCompletePreloadPromise) {
-    dhikrCompletePreloadPromise = fetchAndCacheAudioBlobUrl('https://noor-backend.elazabheshoo.workers.dev/api/islamic-sound/dhikr-complete')
-      .then((url) => {
-        if (url) cachedDhikrCompleteUrl = url;
-        return url;
-      })
-      .finally(() => {
-        dhikrCompletePreloadPromise = null;
-      });
-  }
-  return dhikrCompletePreloadPromise;
+  cachedDhikrCompleteUrl = '/audio/dhikr-complete.wav';
+  return cachedDhikrCompleteUrl;
 }
 
 export function preloadAllIslamicAudio(): void {
@@ -229,23 +223,34 @@ export function playTasbeehClickSound(isMilestone = false): void {
 }
 
 /**
- * Plays real recorded Makkah Adhan voice via cached /api/islamic-sound/adhan.
+ * Plays real recorded Makkah Adhan MP3 (bundled locally in `/audio/adhan-makkah.mp3`
+ * so it works 100% offline & inside Android APKs with zero backend dependency),
+ * with automatic fallback to backend/CDN and a gentle Hijaz resonance chime.
  * When loop=true, the Adhan repeats continuously until stopAdhanAudio() is called.
  */
 export async function playSoftAdhanChime(loop = false): Promise<boolean> {
-  try {
-    const audioUrl = await preloadAdhanAudio();
-    if (audioUrl) {
+  const candidates = [
+    '/audio/adhan-makkah.mp3',
+    ...(hasBackendApi() ? [resolveApiUrl('/api/islamic-sound/adhan')] : []),
+    'https://cdn.aladhan.com/audio/adhans/a1.mp3',
+  ];
+
+  for (const src of candidates) {
+    try {
       if (activeAdhanAudio) {
+        activeAdhanAudio.onended = null;
+        activeAdhanAudio.onpause = null;
         activeAdhanAudio.pause();
         activeAdhanAudio.currentTime = 0;
       }
-      const audio = new Audio(audioUrl);
-      audio.volume = 0.94;
+      const audio = new Audio(src);
+      audio.preload = 'auto';
+      audio.volume = 0.96;
       audio.loop = loop;
+      audio.setAttribute('playsinline', 'true');
       activeAdhanAudio = audio;
       audio.onended = () => {
-        if (!audio.loop) {
+        if (!audio.loop && activeAdhanAudio === audio) {
           notifyAdhanListeners(false);
         }
       };
@@ -255,11 +260,17 @@ export async function playSoftAdhanChime(loop = false): Promise<boolean> {
       notifyAdhanListeners(true);
       await audio.play();
       return true;
+    } catch (err) {
+      const name = (err as { name?: string })?.name;
+      // If autoplay was blocked by OS/WebView before user gesture, don't keep retrying CDNs
+      if (name === 'NotAllowedError') {
+        notifyAdhanListeners(false);
+        return false;
+      }
+      // Otherwise try next audio source candidate
     }
-  } catch {
-    notifyAdhanListeners(false);
-    return false;
   }
+
   if (adhanFallbackInterval !== null) {
     window.clearInterval(adhanFallbackInterval);
     adhanFallbackInterval = null;
@@ -392,8 +403,8 @@ export async function toggleSpeakDhikr(id: string, text: string): Promise<void> 
       const cached = await cache.match(cacheKeyUrl);
       if (cached && cached.ok) {
         blob = await cached.blob();
-      } else if (Date.now() >= dhikrStudioCooldownUntil) {
-        const res = await fetch('/api/adhkar/speak', {
+      } else if (hasBackendApi() && Date.now() >= dhikrStudioCooldownUntil) {
+        const res = await fetch(resolveApiUrl('/api/adhkar/speak'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id, text }),
@@ -403,13 +414,16 @@ export async function toggleSpeakDhikr(id: string, text: string): Promise<void> 
           dhikrStudioCooldownUntil =
             Date.now() + (retryHeader > 0 ? Math.min(retryHeader * 1000, 30 * 60 * 1000) : 10 * 60 * 1000);
         } else if (res.ok) {
-          const clone = res.clone();
-          await cache.put(cacheKeyUrl, clone);
-          blob = await res.blob();
+          const ct = res.headers.get('content-type') || '';
+          if (!ct.includes('text/html')) {
+            const clone = res.clone();
+            await cache.put(cacheKeyUrl, clone);
+            blob = await res.blob();
+          }
         }
       }
-    } else if (Date.now() >= dhikrStudioCooldownUntil) {
-      const res = await fetch('/api/adhkar/speak', {
+    } else if (hasBackendApi() && Date.now() >= dhikrStudioCooldownUntil) {
+      const res = await fetch(resolveApiUrl('/api/adhkar/speak'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, text }),
@@ -591,82 +605,44 @@ function speakFallbackMaleGreeting() {
 
 export async function preloadWelcomeNarratorAudio(): Promise<string | null> {
   if (cachedWelcomeUrl) return cachedWelcomeUrl;
-  if (!preloadPromise) {
-    preloadPromise = (async () => {
-      try {
-        const cacheName = 'noor-welcome-audio-v1';
-        let blob: Blob | null = null;
-
-        if ('caches' in window) {
-  const cache = await caches.open(cacheName);
-
-  const cached = await cache.match(
-    'https://noor-backend.elazabheshoo.workers.dev/api/welcome-voice'
-  );
-
-  if (cached && cached.ok) {
-    blob = await cached.blob();
-  } else {
-    const res = await fetch(
-      'https://noor-backend.elazabheshoo.workers.dev/api/welcome-voice'
-    );
-
-    if (res.ok) {
-      await cache.put(
-        'https://noor-backend.elazabheshoo.workers.dev/api/welcome-voice',
-        res.clone()
-      );
-
-      blob = await res.blob();
-    }
-  }
-} else {
-  const res = await fetch(
-    'https://noor-backend.elazabheshoo.workers.dev/api/welcome-voice'
-  );
-
-  if (res.ok) {
-    blob = await res.blob();
-  }
-        }
-
-        if (!blob || blob.size === 0) return null;
-        cachedWelcomeUrl = URL.createObjectURL(blob);
-        return cachedWelcomeUrl;
-      } catch {
-        return null;
-      } finally {
-        preloadPromise = null;
-      }
-    })();
-  }
-  return preloadPromise;
+  cachedWelcomeUrl = '/audio/welcome.wav';
+  return cachedWelcomeUrl;
 }
 
 /**
  * Plays the Arabic storyteller narrator welcome voice ("مرحبًا بك في تطبيقنا نور")
- * synthesized via Gemini TTS and cached locally, with a deep male browser voice fallback.
+ * directly from bundled `/audio/welcome.wav` (100% offline & Android APK ready),
+ * with backend and Arabic browser voice fallbacks.
  * Returns true if playback started without autoplay blocking.
  */
 export async function playWelcomeEffect(): Promise<boolean> {
   playWarmBaritonePad();
 
-  try {
-    const audioUrl = await preloadWelcomeNarratorAudio();
-    if (audioUrl) {
+  const candidates = [
+    '/audio/welcome.wav',
+    ...(hasBackendApi() ? [resolveApiUrl('/api/welcome-voice')] : []),
+  ];
+
+  for (const src of candidates) {
+    try {
       if (activeWelcomeAudio) {
         activeWelcomeAudio.pause();
         activeWelcomeAudio.currentTime = 0;
       }
-      const audio = new Audio(audioUrl);
+      const audio = new Audio(src);
+      audio.preload = 'auto';
       audio.volume = 0.96;
+      audio.setAttribute('playsinline', 'true');
       activeWelcomeAudio = audio;
       await audio.play();
       return true;
+    } catch (err) {
+      const name = (err as { name?: string })?.name;
+      // If browser/WebView autoplay rejected audio.play(), caller will trigger again on first gesture
+      if (name === 'NotAllowedError') {
+        return false;
+      }
     }
-  } catch {
-    // If browser autoplay rejected audio.play(), caller will trigger again on first gesture
-    return false;
   }
 
   speakFallbackMaleGreeting();

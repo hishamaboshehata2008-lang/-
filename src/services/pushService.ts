@@ -1,3 +1,4 @@
+import { resolveApiUrl } from '@/src/services/apiBase';
 import type { AppSettings, PrayerSettings } from '@/src/types/noor';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
@@ -29,7 +30,7 @@ export async function getOrCreatePushSubscription(): Promise<PushSubscription | 
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {
-      const keyRes = await fetch('/api/push/vapid-public-key');
+      const keyRes = await fetch(resolveApiUrl('/api/push/vapid-public-key'));
       if (!keyRes.ok) return null;
       const { publicKey } = (await keyRes.json()) as { publicKey?: string };
       if (!publicKey) return null;
@@ -70,7 +71,7 @@ export async function syncPushPreferences(
     const sub = await getOrCreatePushSubscription();
     if (!sub) return false;
 
-    const res = await fetch('/api/push/subscribe', {
+    const res = await fetch(resolveApiUrl('/api/push/subscribe'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -103,7 +104,7 @@ export async function sendTestLockScreenVersePush(
   const sub = await getOrCreatePushSubscription();
   if (!sub) return false;
 
-  const res = await fetch('/api/push/test-lockscreen-verse', {
+  const res = await fetch(resolveApiUrl('/api/push/test-lockscreen-verse'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ endpoint: sub.endpoint }),
@@ -120,7 +121,7 @@ export async function sendTestBackgroundAlert(
   const sub = await getOrCreatePushSubscription();
   if (!sub) return false;
 
-  const res = await fetch('/api/push/test-alert', {
+  const res = await fetch(resolveApiUrl('/api/push/test-alert'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ endpoint: sub.endpoint }),

@@ -1,6 +1,7 @@
 import type {
   AppSettings,
   BookmarkItem,
+  DownloadPartRecord,
   DownloadedSurahRecord,
   KhatmahState,
   LastAudioPosition,
@@ -11,9 +12,10 @@ import type {
 } from '@/src/types/noor';
 
 const DB_NAME = 'noor_islamic_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_AUDIO = 'downloaded_audio';
 const STORE_TAFSIR = 'tafsir_cache';
+const STORE_DOWNLOAD_PARTS = 'download_parts';
 
 const KEYS = {
   SETTINGS: 'noor_app_settings_v1',
@@ -268,6 +270,9 @@ function openNoorDB(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(STORE_TAFSIR)) {
         db.createObjectStore(STORE_TAFSIR, { keyPath: 'key' });
       }
+      if (!db.objectStoreNames.contains(STORE_DOWNLOAD_PARTS)) {
+        db.createObjectStore(STORE_DOWNLOAD_PARTS, { keyPath: 'key' });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error || new Error('Failed to open IndexedDB'));
@@ -335,6 +340,165 @@ export async function deleteOfflineAudio(key: string): Promise<void> {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+}
+
+// ---------- Resumable Download Parts & Audio Integrity Verification ----------
+
+interface StoredDownloadPartEntry extends DownloadPartRecord {
+  blob: Blob;
+}
+
+export async function saveDownloadPart(
+  record: DownloadPartRecord,
+  blob: Blob
+): Promise<void> {
+  try {
+    const db = await openNoorDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_DOWNLOAD_PARTS, 'readwrite');
+      tx.objectStore(STORE_DOWNLOAD_PARTS).put({ ...record, blob });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // Non-fatal partial checkpoint write
+  }
+}
+
+export async function getDownloadPart(
+  key: string
+): Promise<{ record: DownloadPartRecord; blob: Blob } | null> {
+  try {
+    const db = await openNoorDB();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(STORE_DOWNLOAD_PARTS, 'readonly');
+      const req = tx.objectStore(STORE_DOWNLOAD_PARTS).get(key);
+      req.onsuccess = () => {
+        const res = req.result as StoredDownloadPartEntry | undefined;
+        if (!res || !res.blob) {
+          resolve(null);
+          return;
+        }
+        const { blob, ...record } = res;
+        resolve({ record, blob });
+      };
+      req.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function listDownloadParts(): Promise<DownloadPartRecord[]> {
+  try {
+    const db = await openNoorDB();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(STORE_DOWNLOAD_PARTS, 'readonly');
+      const req = tx.objectStore(STORE_DOWNLOAD_PARTS).getAll();
+      req.onsuccess = () => {
+        const rows = (req.result as StoredDownloadPartEntry[]) || [];
+        resolve(
+          rows
+            .map(({ blob: _b, ...meta }) => meta)
+            .sort((a, b) => b.updatedAt - a.updatedAt)
+        );
+      };
+      req.onerror = () => resolve([]);
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteDownloadPart(key: string): Promise<void> {
+  try {
+    const db = await openNoorDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_DOWNLOAD_PARTS, 'readwrite');
+      tx.objectStore(STORE_DOWNLOAD_PARTS).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
+/**
+ * Verifies a downloaded Quran audio Blob before marking it as available Offline.
+ * Rejects empty files, truncated payloads, and HTML/JSON error responses.
+ */
+export async function verifyAudioBlob(
+  blob: Blob,
+  expectedTotalBytes = 0
+): Promise<{ valid: boolean; reason?: string }> {
+  if (!blob || blob.size < 8192) {
+    return { valid: false, reason: 'الملف المحمّل غير مكتمل أو صغير جدًا.' };
+  }
+  if (expectedTotalBytes > 0 && blob.size < expectedTotalBytes) {
+    return { valid: false, reason: 'لم يكتمل تنزيل الملف بالكامل.' };
+  }
+  if (blob.type && /^(text\/|application\/json)/i.test(blob.type)) {
+    return { valid: false, reason: 'تم استلام استجابة غير صوتية من الخادم.' };
+  }
+  try {
+    const headerBuf = await blob.slice(0, 16).arrayBuffer();
+    const bytes = new Uint8Array(headerBuf);
+    if (bytes.length < 4) {
+      return { valid: false, reason: 'تعذر قراءة ترويسة الملف الصوتي.' };
+    }
+    const isHtmlOrJson = bytes[0] === 0x3c /* < */ || bytes[0] === 0x7b /* { */;
+    if (isHtmlOrJson) {
+      return { valid: false, reason: 'الملف المحمّل ليس ملفًا صوتيًا صالحًا.' };
+    }
+    const isId3 = bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33; // "ID3"
+    const isMpegSync = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+    const isMp4OrM4a =
+      bytes.length >= 8 &&
+      bytes[4] === 0x66 &&
+      bytes[5] === 0x74 &&
+      bytes[6] === 0x79 &&
+      bytes[7] === 0x70;
+    const hasAudioMime = blob.type.startsWith('audio/');
+    if (!isId3 && !isMpegSync && !isMp4OrM4a && !hasAudioMime) {
+      return { valid: false, reason: 'صيغة الملف الصوتي غير مدعومة أو تالفة.' };
+    }
+  } catch {
+    return { valid: false, reason: 'تعذر التحقق من سلامة الملف الصوتي.' };
+  }
+  return { valid: true };
+}
+
+let persistentRequested = false;
+export async function requestPersistentStorage(): Promise<boolean> {
+  if (persistentRequested) return true;
+  persistentRequested = true;
+  try {
+    if (navigator.storage && typeof navigator.storage.persist === 'function') {
+      return await navigator.storage.persist();
+    }
+  } catch {
+    // Optional API
+  }
+  return false;
+}
+
+export async function getStorageEstimate(): Promise<{
+  usageBytes: number;
+  quotaBytes: number;
+} | null> {
+  try {
+    if (navigator.storage && typeof navigator.storage.estimate === 'function') {
+      const est = await navigator.storage.estimate();
+      return {
+        usageBytes: typeof est.usage === 'number' ? est.usage : 0,
+        quotaBytes: typeof est.quota === 'number' ? est.quota : 0,
+      };
+    }
+  } catch {
+    // Optional API
+  }
+  return null;
 }
 
 export async function getCachedTafsir(key: string): Promise<string | null> {

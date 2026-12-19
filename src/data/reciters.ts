@@ -53,7 +53,7 @@ export const RECITERS: Reciter[] = [
     name: 'ماهر المعيقلي',
     style: 'مرتل',
     country: 'السعودية',
-    getSurahUrl: (s) => `https://server12.mp3quran.net/maher/${pad3(s)}.mp3`,
+    getSurahUrl: (s) => `https://cdn.mp3quran.net/audio/maher-muaiqly/r1/${pad3(s)}.mp3`,
     getAyahUrl: (_s, _a, globalAyah) =>
       `https://cdn.islamic.network/quran/audio/128/ar.mahermuaiqly/${globalAyah}.mp3`,
   },
@@ -62,7 +62,7 @@ export const RECITERS: Reciter[] = [
     name: 'سعد الغامدي',
     style: 'مرتل',
     country: 'السعودية',
-    getSurahUrl: (s) => `https://server7.mp3quran.net/s_gmd/${pad3(s)}.mp3`,
+    getSurahUrl: (s) => `https://cdn.mp3quran.net/audio/saad-ghamdi/r1/${pad3(s)}.mp3`,
     getAyahUrl: (s, a) =>
       `https://everyayah.com/data/Ghamadi_40kbps/${pad3(s)}${pad3(a)}.mp3`,
   },
@@ -71,7 +71,7 @@ export const RECITERS: Reciter[] = [
     name: 'فارس عباد',
     style: 'مرتل',
     country: 'اليمن',
-    getSurahUrl: (s) => `https://server8.mp3quran.net/frs_a/${pad3(s)}.mp3`,
+    getSurahUrl: (s) => `https://cdn.mp3quran.net/audio/fares-abbad/r1/${pad3(s)}.mp3`,
     getAyahUrl: (s, a) =>
       `https://everyayah.com/data/Fares_Abbad_64kbps/${pad3(s)}${pad3(a)}.mp3`,
   },

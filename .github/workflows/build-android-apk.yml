@@ -1,0 +1,132 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Verify all required offline assets are bundled inside dist/
+        run: |
+          for f in \
+            dist/index.html \
+            dist/audio/welcome.wav \
+            dist/audio/adhan-makkah.mp3 \
+            dist/audio/dhikr-complete.wav \
+            dist/data/quran-uthmani.json \
+            dist/data/tafsir-muyassar.json \
+            dist/src/assets/images/noor_quran_emblem_1797607559887.jpg
+          do
+            if [ ! -s "$f" ]; then
+              echo "MISSING OR EMPTY REQUIRED ASSET: $f"
+              exit 1
+            fi
+          done
+          echo "All required Noor audio, Quran, Tafsir, and emblem assets verified!"
+          ls -lh dist/audio/ dist/data/
+
+      - name: Install Capacitor & Android App plugin (Back button support)
+        run: |
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android @capacitor/app
+          if [ ! -d android ]; then npx cap add android; fi
+          npx cap sync android
+
+      - name: Configure Android permissions & WebView audio autoplay
+        run: |
+          node -e "
+            const fs = require('fs');
+            const manifestPath = 'android/app/src/main/AndroidManifest.xml';
+            let manifest = fs.readFileSync(manifestPath, 'utf8');
+            const perms = [
+              'android.permission.INTERNET',
+              'android.permission.ACCESS_NETWORK_STATE',
+              'android.permission.ACCESS_COARSE_LOCATION',
+              'android.permission.ACCESS_FINE_LOCATION',
+              'android.permission.CAMERA',
+              'android.permission.POST_NOTIFICATIONS',
+              'android.permission.VIBRATE',
+              'android.permission.WAKE_LOCK',
+            ];
+            for (const p of perms) {
+              if (!manifest.includes(p)) {
+                manifest = manifest.replace(
+                  '<application',
+                  '    <uses-permission android:name=\"' + p + '\" />\n    <application'
+                );
+              }
+            }
+            fs.writeFileSync(manifestPath, manifest);
+
+            // Find MainActivity.java and enable WebView audio autoplay + DOM storage
+            const path = require('path');
+            function findFile(dir, name) {
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  const hit = findFile(full, name);
+                  if (hit) return hit;
+                } else if (entry.name === name) {
+                  return full;
+                }
+              }
+              return null;
+            }
+            const mainAct = findFile('android/app/src/main/java', 'MainActivity.java');
+            if (mainAct) {
+              let java = fs.readFileSync(mainAct, 'utf8');
+              if (!java.includes('setMediaPlaybackRequiresUserGesture')) {
+                const pkgLine = java.split('\n').find(l => l.startsWith('package ')) || '';
+                java = pkgLine + '\n\n' +
+                  'import android.os.Bundle;\n' +
+                  'import android.webkit.WebSettings;\n' +
+                  'import com.getcapacitor.BridgeActivity;\n\n' +
+                  'public class MainActivity extends BridgeActivity {\n' +
+                  '    @Override\n' +
+                  '    public void onCreate(Bundle savedInstanceState) {\n' +
+                  '        super.onCreate(savedInstanceState);\n' +
+                  '        if (this.bridge != null && this.bridge.getWebView() != null) {\n' +
+                  '            WebSettings settings = this.bridge.getWebView().getSettings();\n' +
+                  '            settings.setMediaPlaybackRequiresUserGesture(false);\n' +
+                  '            settings.setDomStorageEnabled(true);\n' +
+                  '            settings.setDatabaseEnabled(true);\n' +
+                  '        }\n' +
+                  '    }\n' +
+                  '}\n';
+                fs.writeFileSync(mainAct, java);
+                console.log('Patched MainActivity.java for Android WebView audio & storage.');
+              }
+            }
+          "
+
+      - name: Build Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: noor-android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

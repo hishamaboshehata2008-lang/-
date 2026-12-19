@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2, Pause, Play, Repeat, Repeat1, RotateCcw, RotateCw, X } from 'lucide-react';
+import { HardDrive, Loader2, Pause, Play, Repeat, Repeat1, RotateCcw, RotateCw, X } from 'lucide-react';
 import { useAudioPlayer } from '@/src/context/AudioContext';
 import { getReciterById } from '@/src/data/reciters';
 import { toArabicDigits } from '@/src/services/quranService';
@@ -21,6 +21,7 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({ onOpenAudio })
     track,
     isPlaying,
     isLoading,
+    error,
     currentTime,
     duration,
     repeatMode,
@@ -50,6 +51,12 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({ onOpenAudio })
         />
       </div>
 
+      {error && (
+        <div className="mx-auto max-w-7xl px-1 pb-1 pt-0.5 text-[11px] text-red-300 truncate">
+          {error}
+        </div>
+      )}
+
       <div className="mx-auto flex h-10 max-w-7xl items-center justify-between gap-2">
         <button
           type="button"
@@ -64,6 +71,14 @@ export const MiniAudioPlayer: React.FC<MiniAudioPlayerProps> = ({ onOpenAudio })
           <span className="hidden sm:inline truncate text-[11px] text-[#96ACA1]">
             {reciter.name}
           </span>
+          {track.isOfflineBlob && (
+            <span
+              title="تعمل من الملف المحمّل دون إنترنت"
+              className="hidden sm:inline-flex items-center text-[#78B89F] shrink-0"
+            >
+              <HardDrive className="h-3 w-3" />
+            </span>
+          )}
           <span className="text-[11px] text-[#78B89F] tabular-nums shrink-0">
             {formatClock(currentTime)}/{formatClock(duration)}
           </span>

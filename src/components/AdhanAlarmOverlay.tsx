@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, Loader2, ScanLine, Upload, Volume2 } from 'lucide-react';
 import { IslamicArchCrest, IslamicCornerFiligree } from '@/src/components/IslamicOrnaments';
+import { hasBackendApi, resolveApiUrl } from '@/src/services/apiBase';
 import { isAdhanAudioPlaying, playSoftAdhanChime } from '@/src/services/notificationService';
 import type { PrayerNameKey } from '@/src/types/noor';
 
@@ -83,12 +84,29 @@ export const AdhanAlarmOverlay: React.FC<AdhanAlarmOverlayProps> = ({
       verifyingRef.current = true;
       setScanning(true);
 
+      if (!hasBackendApi()) {
+        setScanFeedback(
+          'فحص السجادة الذكي يتطلب ربط خادم التحقق. يمكنك إيقاف الأذان مباشرة من زر «مشغول حاليًا» بالأسفل.'
+        );
+        verifyingRef.current = false;
+        setScanning(false);
+        return;
+      }
+
       try {
-        const res = await fetch('/api/prayer-mat/verify', {
+        const res = await fetch(resolveApiUrl('/api/prayer-mat/verify'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ imageBase64: base64Data, mimeType }),
         });
+
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('json')) {
+          setScanFeedback(
+            'خدمة فحص السجادة غير متصلة حاليًا. يمكنك إيقاف الأذان مباشرة من زر «مشغول حاليًا» بالأسفل.'
+          );
+          return;
+        }
 
         const data = (await res.json()) as {
           isPrayerMat?: boolean;

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookMarked,
   BookOpen,
@@ -68,6 +68,17 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [moreDrawerOpen, setMoreDrawerOpen] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
   const { user } = useAuth();
+
+  // Intercept Android Back button to close the sections drawer before leaving the screen
+  useEffect(() => {
+    if (!moreDrawerOpen) return;
+    const onBack = (e: Event) => {
+      e.preventDefault();
+      setMoreDrawerOpen(false);
+    };
+    window.addEventListener('noor:android-back', onBack);
+    return () => window.removeEventListener('noor:android-back', onBack);
+  }, [moreDrawerOpen]);
 
   const mobilePrimaryTabs: AppSectionId[] = ['home', 'quran', 'audio', 'adhkar'];
   const currentDef = ALL_SECTIONS.find((s) => s.id === activeSection) || ALL_SECTIONS[0];

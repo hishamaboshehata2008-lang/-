@@ -78,7 +78,37 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
 
 export const OfflineBanner: React.FC = () => {
   const isOnline = useOnlineStatus();
-  if (isOnline) return null;
+  const [showReconnected, setShowReconnected] = useState(false);
+
+  React.useEffect(() => {
+    let timerId: number | null = null;
+    const onReconnected = () => {
+      setShowReconnected(true);
+      if (timerId !== null) window.clearTimeout(timerId);
+      timerId = window.setTimeout(() => {
+        setShowReconnected(false);
+        timerId = null;
+      }, 3800);
+    };
+    window.addEventListener('noor:reconnected', onReconnected);
+    return () => {
+      window.removeEventListener('noor:reconnected', onReconnected);
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, []);
+
+  if (isOnline && !showReconnected) return null;
+
+  if (isOnline && showReconnected) {
+    return (
+      <div
+        role="status"
+        className="mb-5 flex items-center gap-2.5 rounded-xl border border-[#2F6F58]/28 dark:border-[#5E9E85]/32 bg-[#2F6F58]/10 dark:bg-[#17241E] px-4 py-3 text-xs font-semibold text-[#19382C] dark:text-[#DCEBE4]"
+      >
+        <span>عاد الاتصال بالإنترنت — تمت إعادة الاتصال ومزامنة الخدمات تلقائيًا.</span>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -86,7 +116,7 @@ export const OfflineBanner: React.FC = () => {
       className="mb-5 flex items-center gap-2.5 rounded-xl border border-[#2F6F58]/22 dark:border-[#5E9E85]/24 bg-[#EEF2EC] dark:bg-[#141D19] px-4 py-3 text-xs text-[#19382C] dark:text-[#DCEBE4]"
     >
       <WifiOff className="h-4 w-4 shrink-0 text-[#2F6F58] dark:text-[#78B89F]" />
-      <span>أنت تعمل الآن دون اتصال بالإنترنت — المصحف والتفسير الميسر والأذكار والسبحة والملفات المحمّلة متاحة بالكامل.</span>
+      <span>أنت تعمل الآن دون اتصال بالإنترنت — المصحف والتفسير الميسر والأذكار والسبحة والسور المحمّلة متاحة بالكامل، وسيعاد الاتصال تلقائيًا عند عودة الشبكة.</span>
     </div>
   );
 };

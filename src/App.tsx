@@ -134,6 +134,7 @@ export default function App() {
       return false;
     }
   });
+  const [exitToastVisible, setExitToastVisible] = useState(false);
 
   const handleDismissGooglePrompt = useCallback(() => {
     setGooglePromptDismissed(true);
@@ -150,6 +151,11 @@ export default function App() {
   const syncedUidRef = useRef<string | null>(null);
   const initialPullDoneRef = useRef(false);
   const syncTimerRef = useRef<number | null>(null);
+  const sectionHistoryRef = useRef<AppSectionId[]>([]);
+  const activeSectionRef = useRef<AppSectionId>(activeSection);
+  activeSectionRef.current = activeSection;
+  const lastBackPressRef = useRef<number>(0);
+  const exitToastTimerRef = useRef<number | null>(null);
   const stateRef = useRef({
     appSettings,
     bookmarks,
@@ -473,6 +479,20 @@ export default function App() {
     await runCloudSync(user);
   }, [user, runCloudSync]);
 
+  // Automatically reconnect & refresh online services (cloud sync + push prefs) when connectivity returns
+  useEffect(() => {
+    const onReconnected = () => {
+      if (user?.emailVerified) {
+        void runCloudSync(user);
+      }
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        void syncPushPreferences(stateRef.current.appSettings, prayerSettings);
+      }
+    };
+    window.addEventListener('noor:reconnected', onReconnected);
+    return () => window.removeEventListener('noor:reconnected', onReconnected);
+  }, [user, runCloudSync, prayerSettings]);
+
   const updateAppSettings = (next: AppSettings) => {
     setAppSettings(next);
     saveAppSettings(next);
@@ -627,14 +647,163 @@ export default function App() {
     return Math.round(total * 100);
   }, [wirdState]);
 
+  const showExitToast = useCallback(() => {
+    setExitToastVisible(true);
+    if (exitToastTimerRef.current !== null) {
+      window.clearTimeout(exitToastTimerRef.current);
+    }
+    exitToastTimerRef.current = window.setTimeout(() => {
+      setExitToastVisible(false);
+      exitToastTimerRef.current = null;
+    }, 2100);
+  }, []);
+
+  const navigateToSection = useCallback((sec: AppSectionId, replace = false) => {
+    const prev = activeSectionRef.current;
+    if (sec === prev) return;
+    if (sec === 'home') {
+      sectionHistoryRef.current = [];
+    } else if (!replace) {
+      sectionHistoryRef.current = [...sectionHistoryRef.current.slice(-20), prev];
+    }
+    setActiveSection(sec);
+    try {
+      const nextUrl = sec === 'home' ? '/' : `/?section=${encodeURIComponent(sec)}`;
+      if (replace) {
+        window.history.replaceState({ noorSection: sec }, '', nextUrl);
+      } else {
+        window.history.pushState({ noorSection: sec }, '', nextUrl);
+      }
+    } catch {
+      // ignore history errors inside restricted WebViews
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  // Android Hardware / Gesture Back Button + Browser Popstate + Capacitor Native App Plugin
+  useEffect(() => {
+    const handleBackAction = (fromPopstate: boolean) => {
+      // 1. Let open modals/drawers (sections sheet, Google sign-in modal, etc.) close first
+      const backEvent = new CustomEvent('noor:android-back', { cancelable: true });
+      window.dispatchEvent(backEvent);
+      if (backEvent.defaultPrevented) {
+        if (fromPopstate) {
+          const cur = activeSectionRef.current;
+          const url = cur === 'home' ? '/' : `/?section=${encodeURIComponent(cur)}`;
+          try {
+            window.history.pushState({ noorSection: cur }, '', url);
+          } catch {
+            // ignore
+          }
+        }
+        return;
+      }
+
+      // 2. Navigate back to previous section (or Home) instead of closing the app
+      const cur = activeSectionRef.current;
+      if (cur !== 'home') {
+        const stack = sectionHistoryRef.current;
+        const target = stack.length > 0 ? stack.pop()! : 'home';
+        sectionHistoryRef.current = stack;
+        setActiveSection(target);
+        if (!fromPopstate) {
+          const url = target === 'home' ? '/' : `/?section=${encodeURIComponent(target)}`;
+          try {
+            window.history.replaceState({ noorSection: target }, '', url);
+          } catch {
+            // ignore
+          }
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      // 3. On Home screen: require double Back press within 2.2s to exit
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2200) {
+        const capApp = (
+          window as unknown as {
+            Capacitor?: { Plugins?: { App?: { exitApp?: () => void } } };
+          }
+        ).Capacitor?.Plugins?.App;
+        if (capApp?.exitApp) {
+          capApp.exitApp();
+        }
+        return;
+      }
+
+      lastBackPressRef.current = now;
+      showExitToast();
+      try {
+        window.history.pushState({ noorGuard: true, noorSection: 'home' }, '', '/');
+      } catch {
+        // ignore
+      }
+    };
+
+    try {
+      const initial = activeSectionRef.current;
+      const initUrl = initial === 'home' ? '/' : `/?section=${encodeURIComponent(initial)}`;
+      window.history.replaceState({ noorRoot: true, noorSection: initial }, '', initUrl);
+      if (initial === 'home') {
+        window.history.pushState({ noorGuard: true, noorSection: 'home' }, '', '/');
+      }
+    } catch {
+      // ignore
+    }
+
+    const onPopState = () => {
+      handleBackAction(true);
+    };
+    window.addEventListener('popstate', onPopState);
+
+    // Optional native Capacitor @capacitor/app hardware backButton listener
+    let removeCapListener: (() => void) | null = null;
+    const capApp = (
+      window as unknown as {
+        Capacitor?: {
+          Plugins?: {
+            App?: {
+              addListener?: (
+                event: 'backButton',
+                cb: () => void
+              ) => Promise<{ remove: () => Promise<void> }>;
+            };
+          };
+        };
+      }
+    ).Capacitor?.Plugins?.App;
+
+    if (capApp?.addListener) {
+      void capApp
+        .addListener('backButton', () => {
+          handleBackAction(false);
+        })
+        .then((handle) => {
+          removeCapListener = () => {
+            void handle.remove();
+          };
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      if (removeCapListener) removeCapListener();
+      if (exitToastTimerRef.current !== null) {
+        window.clearTimeout(exitToastTimerRef.current);
+      }
+    };
+  }, [showExitToast]);
+
   const openInQuran = (surahNumber: number, ayahNumber: number) => {
     setQuranTarget({ surah: surahNumber, ayah: ayahNumber });
-    setActiveSection('quran');
+    navigateToSection('quran');
   };
 
   const openInTafsir = (surahNumber: number, ayahNumber: number) => {
     setTafsirTarget({ surah: surahNumber, ayah: ayahNumber });
-    setActiveSection('tafsir');
+    navigateToSection('tafsir');
   };
 
   const hijriDate = useMemo(() => formatHijriDate(new Date()), []);
@@ -652,7 +821,7 @@ export default function App() {
 
       <AppShell
         activeSection={activeSection}
-        onSelectSection={(sec) => setActiveSection(sec)}
+        onSelectSection={(sec) => navigateToSection(sec)}
         theme={appSettings.theme}
         onToggleTheme={() =>
           updateAppSettings({
@@ -664,7 +833,7 @@ export default function App() {
       >
         {activeSection === 'home' && (
           <HomeView
-            onNavigate={(sec) => setActiveSection(sec)}
+            onNavigate={(sec) => navigateToSection(sec)}
             onResumeQuran={openInQuran}
             prayerSettings={prayerSettings}
             lastRead={lastRead}
@@ -700,7 +869,7 @@ export default function App() {
             onClearTarget={() => setQuranTarget(null)}
             onExitToHome={() => {
               setQuranTarget(null);
-              setActiveSection('home');
+              navigateToSection('home');
             }}
           />
         )}
@@ -726,7 +895,7 @@ export default function App() {
           <PrayerView
             settings={prayerSettings}
             onUpdateSettings={updatePrayerSettings}
-            onOpenQibla={() => setActiveSection('qibla')}
+            onOpenQibla={() => navigateToSection('qibla')}
             onTriggerTestAlarm={(prayerKey, prayerLabel) => {
               setActiveAdhanAlarm({
                 prayerKey,
@@ -825,7 +994,7 @@ export default function App() {
           <SettingsView
             settings={appSettings}
             onUpdateSettings={updateAppSettings}
-            onNavigate={(sec) => setActiveSection(sec)}
+            onNavigate={(sec) => navigateToSection(sec)}
             onAfterRestore={handleAfterRestore}
           />
         )}
@@ -855,6 +1024,15 @@ export default function App() {
         open={!showSplash && authReady && !user && !googlePromptDismissed}
         onDismiss={handleDismissGooglePrompt}
       />
+
+      {exitToastVisible && (
+        <div
+          role="status"
+          className="fixed bottom-20 lg:bottom-8 left-1/2 -translate-x-1/2 z-[95] rounded-xl border border-[#C9A760]/35 bg-[#101614]/95 px-5 py-2.5 text-xs font-bold text-[#F2E8D0] shadow-xl backdrop-blur-md whitespace-nowrap"
+        >
+          اضغط رجوع مرة أخرى للخروج من التطبيق
+        </div>
+      )}
     </AudioProvider>
   );
 }

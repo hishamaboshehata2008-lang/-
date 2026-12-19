@@ -1,0 +1,11 @@
+{
+  "appId": "app.noor.quran",
+  "appName": "نور | NOOR",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#060908"
+  }
+}

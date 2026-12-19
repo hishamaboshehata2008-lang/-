@@ -37,7 +37,11 @@ export const TasbeehView: React.FC<TasbeehViewProps> = ({
       playTasbeehClickSound(hitTarget);
     }
     if (state.hapticEnabled && typeof navigator !== 'undefined' && navigator.vibrate) {
-      navigator.vibrate(hitTarget ? [30, 40, 30] : 18);
+      try {
+        navigator.vibrate(hitTarget ? [30, 40, 30] : 18);
+      } catch {
+        // Ignore WebView vibration restrictions
+      }
     }
 
     const existingToday = state.dailyLogs.find((l) => l.date === todayKey);
