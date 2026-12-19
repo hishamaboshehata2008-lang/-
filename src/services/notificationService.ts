@@ -113,7 +113,7 @@ async function fetchAndCacheAudioBlobUrl(endpoint: string): Promise<string | nul
 export async function preloadAdhanAudio(): Promise<string | null> {
   if (cachedAdhanUrl) return cachedAdhanUrl;
   if (!adhanPreloadPromise) {
-    adhanPreloadPromise = fetchAndCacheAudioBlobUrl('/api/islamic-sound/adhan')
+     adhanPreloadPromise = fetchAndCacheAudioBlobUrl('https://noor-backend.elazabheshoo.workers.dev/api/islamic-sound/adhan')
       .then((url) => {
         if (url) cachedAdhanUrl = url;
         return url;
