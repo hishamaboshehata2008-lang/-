@@ -128,7 +128,7 @@ export async function preloadAdhanAudio(): Promise<string | null> {
 export async function preloadDhikrCompleteAudio(): Promise<string | null> {
   if (cachedDhikrCompleteUrl) return cachedDhikrCompleteUrl;
   if (!dhikrCompletePreloadPromise) {
-    dhikrCompletePreloadPromise = fetchAndCacheAudioBlobUrl('/api/islamic-sound/dhikr-complete')
+    dhikrCompletePreloadPromise = fetchAndCacheAudioBlobUrl('https://noor-backend.elazabheshoo.workers.dev/api/islamic-sound/dhikr-complete')
       .then((url) => {
         if (url) cachedDhikrCompleteUrl = url;
         return url;
