@@ -598,22 +598,36 @@ export async function preloadWelcomeNarratorAudio(): Promise<string | null> {
         let blob: Blob | null = null;
 
         if ('caches' in window) {
-          const cache = await caches.open(cacheName);
-          const cached = await cache.match('/api/welcome-voice');
-          if (cached && cached.ok) {
-            blob = await cached.blob();
-          } else {
-            const res = await fetch('/api/welcome-voice');
-            if (res.ok) {
-              await cache.put('/api/welcome-voice', res.clone());
-              blob = await res.blob();
-            }
-          }
-        } else {
-          const res = await fetch('/api/welcome-voice');
-          if (res.ok) {
-            blob = await res.blob();
-          }
+  const cache = await caches.open(cacheName);
+
+  const cached = await cache.match(
+    'https://noor-backend.elazabheshoo.workers.dev/api/welcome-voice'
+  );
+
+  if (cached && cached.ok) {
+    blob = await cached.blob();
+  } else {
+    const res = await fetch(
+      'https://noor-backend.elazabheshoo.workers.dev/api/welcome-voice'
+    );
+
+    if (res.ok) {
+      await cache.put(
+        'https://noor-backend.elazabheshoo.workers.dev/api/welcome-voice',
+        res.clone()
+      );
+
+      blob = await res.blob();
+    }
+  }
+} else {
+  const res = await fetch(
+    'https://noor-backend.elazabheshoo.workers.dev/api/welcome-voice'
+  );
+
+  if (res.ok) {
+    blob = await res.blob();
+  }
         }
 
         if (!blob || blob.size === 0) return null;
